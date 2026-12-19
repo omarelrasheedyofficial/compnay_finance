@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>سجل المعاملات المالية</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- تسجيل الدخول -->
+  <section id="login-view" class="card login hidden">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2.5" y="6" width="19" height="13" rx="3"></rect>
+        <path d="M2.5 10h19"></path>
+        <path d="M6.5 15h4"></path>
+      </svg>
+    </div>
+    <h1>سجل المعاملات المالية</h1>
+    <p class="subtitle">سجّل الدخول للمتابعة</p>
+    <form id="login-form">
+      <label>البريد الإلكتروني
+        <input type="email" id="email" required autocomplete="username">
+      </label>
+      <label>كلمة المرور
+        <input type="password" id="password" required autocomplete="current-password">
+      </label>
+      <button type="submit">دخول</button>
+      <p id="login-error" class="error"></p>
+    </form>
+  </section>
+
+  <!-- التطبيق -->
+  <main id="app-view" class="hidden">
+    <header class="topbar">
+      <h1>سجل المعاملات المالية</h1>
+      <button id="logout-btn" class="secondary">تسجيل الخروج</button>
+    </header>
+
+    <section class="card">
+      <h2>إضافة معاملة جديدة</h2>
+      <form id="tx-form">
+        <label>اسم العميل
+          <select id="client" required></select>
+        </label>
+
+        <label id="client-other-box" class="hidden">اكتب اسم العميل
+          <input type="text" id="client-other">
+        </label>
+
+        <label>المبلغ (جنيه)
+          <input type="number" id="amount" min="0" step="0.01" required>
+        </label>
+
+        <label>طريقة الدفع
+          <select id="method" required>
+            <option value="cash">كاش</option>
+            <option value="instapay">إنستا باي</option>
+            <option value="vodafone">فودافون كاش</option>
+          </select>
+        </label>
+
+        <label id="evidence-box" class="hidden">الدليل (صورة التحويل)
+          <input type="file" id="evidence" accept="image/*">
+        </label>
+
+        <label>ملاحظات (اختياري)
+          <input type="text" id="notes">
+        </label>
+
+        <button type="submit" id="save-btn">حفظ</button>
+        <p id="form-msg" class="error"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="table-head">
+        <h2>المعاملات</h2>
+        <strong>الإجمالي: <span id="total">0</span> جنيه</strong>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>التاريخ</th>
+              <th>اسم العميل</th>
+              <th>طريقة الدفع</th>
+              <th>المبلغ</th>
+              <th>الدليل</th>
+              <th>ملاحظات</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tx-body"></tbody>
+        </table>
+      </div>
+      <p id="empty" class="muted hidden">لا توجد معاملات بعد.</p>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
