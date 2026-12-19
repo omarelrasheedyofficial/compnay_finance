@@ -6,23 +6,38 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const METHODS = { cash: "كاش", instapay: "إنستا باي", vodafone: "فودافون كاش" };
 const $ = (id) => document.getElementById(id);
 
-// قائمة العملاء (أسماء وهمية للتجربة، عدّلها براحتك)
-const CLIENTS = [
-  "أحمد سمير",
-  "منى حسام",
-  "كريم عادل",
-  "سلمى ياسر",
-  "يوسف طارق",
-  "نورهان خالد",
-  "هاني فوزي",
-  "دعاء ماهر",
-];
-// ---------- قائمة العملاء (بحث + اختيار + كيبورد) ----------
+// ---------- قائمة العملاء (محفوظة في جدول clients في Supabase) ----------
+// أي اسم جديد بيتكتب بيتسجّل في الجدول، وبيظهر في القائمة تلقائياً بعد كده.
+let clientNames = [];
 const clientInput = $("client");
 const clientList = $("client-list");
 let activeIdx = -1;
 
 const getClientName = () => clientInput.value.trim();
+
+// لو الاسم المكتوب موجود بنفس المعنى (أحمد / احمد) نستخدم الشكل المحفوظ عشان ما يتكررش
+function resolveClientName() {
+  const typed = getClientName();
+  const existing = clientNames.find((n) => norm(n) === norm(typed));
+  return existing || typed;
+}
+
+// ---------- المبلغ: يقبل الأرقام العربي والإنجليزي ----------
+const toLatinDigits = (s) => String(s)
+  .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+  .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+
+function cleanAmount(s) {
+  let v = toLatinDigits(s).replace(/٫/g, ".").replace(/[٬,،\s]/g, "").replace(/[^0-9.]/g, "");
+  const i = v.indexOf(".");
+  if (i !== -1) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, ""); // نقطة عشرية واحدة بس
+  return v;
+}
+
+$("amount").addEventListener("input", (e) => {
+  const cleaned = cleanAmount(e.target.value);
+  if (cleaned !== e.target.value) e.target.value = cleaned;
+});
 
 function closeClientList() {
   clientList.classList.add("hidden");
@@ -47,7 +62,7 @@ function renderClientList() {
   const q = norm(typed);
   clientList.replaceChildren();
 
-  CLIENTS.filter((n) => norm(n).includes(q)).forEach((name) => {
+  clientNames.filter((n) => norm(n).includes(q)).forEach((name) => {
     const li = document.createElement("li");
     li.setAttribute("role", "option");
     const avatar = document.createElement("span");
@@ -61,11 +76,11 @@ function renderClientList() {
   });
 
   // اسم جديد مش في القائمة
-  if (typed && !CLIENTS.some((n) => norm(n) === q)) {
+  if (typed && !clientNames.some((n) => norm(n) === q)) {
     const li = document.createElement("li");
     li.className = "new-item";
     li.setAttribute("role", "option");
-    li.textContent = `＋ استخدم «${typed}» كعميل جديد`;
+    li.textContent = `＋ إضافة «${typed}» كعميل جديد`;
     li.addEventListener("mousedown", (e) => { e.preventDefault(); closeClientList(); });
     clientList.append(li);
   }
@@ -153,6 +168,18 @@ $("tx-form").addEventListener("submit", async (e) => {
   const msg = $("form-msg");
   const btn = $("save-btn");
   msg.textContent = "";
+
+  const amount = Number(cleanAmount($("amount").value));
+  if (!Number.isFinite(amount) || amount <= 0) {
+    msg.textContent = "اكتب مبلغ صحيح أكبر من صفر";
+    $("amount").focus();
+    return;
+  }
+  if (!getClientName()) {
+    msg.textContent = "اختر العميل أو اكتب اسمه";
+    clientInput.focus();
+    return;
+  }
   btn.disabled = true;
 
   try {
@@ -167,9 +194,16 @@ $("tx-form").addEventListener("submit", async (e) => {
       if (upErr) throw upErr;
     }
 
+    // عميل جديد؟ نسجّله في جدول العملاء (لو موجود قبل كده نتجاهل التكرار)
+    const name = resolveClientName();
+    if (!clientNames.some((n) => norm(n) === norm(name))) {
+      const { error: cErr } = await supabase.from("clients").insert({ name });
+      if (cErr && cErr.code !== "23505") console.warn("تعذّر حفظ العميل في جدول العملاء:", cErr);
+    }
+
     const { error } = await supabase.from("transactions").insert({
-      client_name: getClientName(),
-      amount: Number($("amount").value),
+      client_name: name,
+      amount,
       method: $("method").value,
       evidence_path: evidencePath,
       notes: $("notes").value.trim() || null,
@@ -261,6 +295,19 @@ async function loadTransactions() {
   }
 
   allTx = data;
+
+  // العملاء من جدول clients، والأحدث استخداماً في المعاملات يظهروا الأول
+  const { data: clientRows, error: clientsErr } = await supabase.from("clients").select("name");
+  if (clientsErr) console.warn("تعذّر قراءة جدول العملاء (هل شغّلت supabase-clients.sql؟):", clientsErr);
+  const saved = (clientRows || []).map((c) => c.name).sort((a, b) => a.localeCompare(b, "ar"));
+
+  const seen = new Map();
+  [...data.map((t) => t.client_name), ...saved].forEach((n) => {
+    const key = norm(n);
+    if (key && !seen.has(key)) seen.set(key, n);
+  });
+  clientNames = [...seen.values()];
+
   renderTable();
 }
 
