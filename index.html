@@ -42,8 +42,11 @@
       <h2>إضافة معاملة جديدة</h2>
       <form id="tx-form">
         <label>اسم العميل
-          <input type="text" id="client" list="clients-list" placeholder="ابحث أو اكتب اسم العميل" autocomplete="off" required>
-          <datalist id="clients-list"></datalist>
+          <div class="combo">
+            <input type="text" id="client" placeholder="ابحث أو اكتب اسم العميل" autocomplete="off" required
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="client-list">
+            <ul id="client-list" class="combo-list hidden" role="listbox"></ul>
+          </div>
         </label>
 
         <label>المبلغ (جنيه)

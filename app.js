@@ -17,10 +17,85 @@ const CLIENTS = [
   "هاني فوزي",
   "دعاء ماهر",
 ];
-// خانة بحث: بتكتب فتتفلتر الأسماء، ولو الاسم مش في القائمة تقدر تكتبه عادي
-$("clients-list").replaceChildren(...CLIENTS.map((n) => new Option(n, n)));
+// ---------- قائمة العملاء (بحث + اختيار + كيبورد) ----------
+const clientInput = $("client");
+const clientList = $("client-list");
+let activeIdx = -1;
 
-const getClientName = () => $("client").value.trim();
+const getClientName = () => clientInput.value.trim();
+
+function closeClientList() {
+  clientList.classList.add("hidden");
+  clientInput.setAttribute("aria-expanded", "false");
+  activeIdx = -1;
+}
+
+function pickClient(name) {
+  clientInput.value = name;
+  closeClientList();
+}
+
+function setActive(i) {
+  const items = [...clientList.children];
+  items.forEach((li, n) => li.classList.toggle("active", n === i));
+  activeIdx = i;
+  items[i]?.scrollIntoView({ block: "nearest" });
+}
+
+function renderClientList() {
+  const typed = getClientName();
+  const q = norm(typed);
+  clientList.replaceChildren();
+
+  CLIENTS.filter((n) => norm(n).includes(q)).forEach((name) => {
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    const avatar = document.createElement("span");
+    avatar.className = "avatar";
+    avatar.textContent = name.charAt(0);
+    const label = document.createElement("span");
+    label.textContent = name;
+    li.append(avatar, label);
+    li.addEventListener("mousedown", (e) => { e.preventDefault(); pickClient(name); });
+    clientList.append(li);
+  });
+
+  // اسم جديد مش في القائمة
+  if (typed && !CLIENTS.some((n) => norm(n) === q)) {
+    const li = document.createElement("li");
+    li.className = "new-item";
+    li.setAttribute("role", "option");
+    li.textContent = `＋ استخدم «${typed}» كعميل جديد`;
+    li.addEventListener("mousedown", (e) => { e.preventDefault(); closeClientList(); });
+    clientList.append(li);
+  }
+
+  activeIdx = -1;
+  const hasItems = clientList.children.length > 0;
+  clientList.classList.toggle("hidden", !hasItems);
+  clientInput.setAttribute("aria-expanded", String(hasItems));
+}
+
+clientInput.addEventListener("focus", renderClientList);
+clientInput.addEventListener("input", renderClientList);
+clientInput.addEventListener("blur", closeClientList);
+clientInput.addEventListener("keydown", (e) => {
+  const open = !clientList.classList.contains("hidden");
+  const count = clientList.children.length;
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    if (!open) renderClientList();
+    else setActive((activeIdx + 1) % count);
+  } else if (e.key === "ArrowUp" && open) {
+    e.preventDefault();
+    setActive((activeIdx - 1 + count) % count);
+  } else if (e.key === "Enter" && open && activeIdx >= 0) {
+    e.preventDefault();
+    clientList.children[activeIdx].dispatchEvent(new MouseEvent("mousedown", { cancelable: true }));
+  } else if (e.key === "Escape") {
+    closeClientList();
+  }
+});
 
 // ---------- ضغط الصورة قبل الرفع (هدف ~60 ك.ب) ----------
 async function compressImage(file, maxBytes = 60 * 1024) {
