@@ -144,6 +144,45 @@ button.danger:hover { background: #fecaca; }
   border-radius: 999px;
 }
 
+/* ===== البحث والفلاتر ===== */
+.filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.filters label, .filters input, .filters select { min-width: 0; max-width: 100%; }
+input[type="search"] { -webkit-appearance: none; appearance: none; }
+input[type="date"] { -webkit-appearance: none; appearance: none; text-align: right; }
+.filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+button.chip {
+  min-height: 34px;
+  padding: 4px 14px;
+  font-size: .85rem;
+  font-weight: 500;
+  background: #fff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+}
+button.chip:hover { background: #eff6ff; border-color: var(--primary); color: var(--primary); }
+#f-reset { color: var(--danger); }
+#f-reset:hover { background: #fef2f2; border-color: var(--danger); color: var(--danger); }
+.result-count { color: var(--muted); font-size: .88rem; }
+.result-count span { font-weight: 700; color: var(--text); }
+
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 12px 10px; text-align: right; border-bottom: 1px solid var(--border); }
@@ -159,6 +198,11 @@ td img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; borde
   .login { margin-top: 6vh; }
   h1 { font-size: 1.15rem; }
   #tx-form { grid-template-columns: 1fr; }
+  .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 12px; }
+  .filters .f-search,
+  .filters label:nth-child(2) { grid-column: 1 / -1; }
+  .filter-bar { flex-direction: column-reverse; align-items: stretch; }
+  .result-count { text-align: center; }
   input, select, button { font-size: 16px; } /* يمنع تكبير الصفحة تلقائياً في iPhone */
 
   table, thead, tbody, tr, td { display: block; }

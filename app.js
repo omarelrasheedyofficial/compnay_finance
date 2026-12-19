@@ -17,26 +17,10 @@ const CLIENTS = [
   "هاني فوزي",
   "دعاء ماهر",
 ];
-const OTHER = "__other__";
+// خانة بحث: بتكتب فتتفلتر الأسماء، ولو الاسم مش في القائمة تقدر تكتبه عادي
+$("clients-list").replaceChildren(...CLIENTS.map((n) => new Option(n, n)));
 
-function fillClients() {
-  const sel = $("client");
-  sel.replaceChildren(new Option("اختر العميل", "", true, true));
-  sel.options[0].disabled = true;
-  CLIENTS.forEach((n) => sel.add(new Option(n, n)));
-  sel.add(new Option("＋ اسم آخر...", OTHER));
-}
-fillClients();
-
-$("client").addEventListener("change", () => {
-  const other = $("client").value === OTHER;
-  $("client-other-box").classList.toggle("hidden", !other);
-  $("client-other").required = other;
-  if (!other) $("client-other").value = "";
-});
-
-const getClientName = () =>
-  $("client").value === OTHER ? $("client-other").value.trim() : $("client").value;
+const getClientName = () => $("client").value.trim();
 
 // ---------- ضغط الصورة قبل الرفع (هدف ~60 ك.ب) ----------
 async function compressImage(file, maxBytes = 60 * 1024) {
@@ -118,18 +102,74 @@ $("tx-form").addEventListener("submit", async (e) => {
     if (error) throw error;
 
     e.target.reset();
-    $("client").dispatchEvent(new Event("change"));
     $("method").dispatchEvent(new Event("change"));
     loadTransactions();
   } catch (err) {
     console.error(err);
-    msg.textContent = "حصل خطأ أثناء الحفظ، حاول مرة أخرى";
+    msg.textContent = "حصل خطأ أثناء الحفظ: " + (err?.message || err?.error_description || "غير معروف");
   } finally {
     btn.disabled = false;
   }
 });
 
+// ---------- البحث والفلاتر ----------
+// توحيد النص: أرقام عربية → إنجليزية، وتوحيد الألف والياء والتاء المربوطة
+const norm = (s) => String(s ?? "")
+  .toLowerCase()
+  .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+  .replace(/[أإآ]/g, "ا")
+  .replace(/ى/g, "ي")
+  .replace(/ة/g, "ه")
+  .trim();
+
+const localDate = (d) => new Date(d).toLocaleDateString("en-CA"); // YYYY-MM-DD بتوقيت الجهاز
+
+function matchesFilters(t) {
+  const q = norm($("f-search").value);
+  if (q) {
+    const hay = norm(`${t.client_name} ${t.notes || ""} ${t.amount} ${METHODS[t.method] || ""}`);
+    if (!q.split(/\s+/).every((word) => hay.includes(word))) return false;
+  }
+  const method = $("f-method").value;
+  if (method && t.method !== method) return false;
+  const day = localDate(t.created_at);
+  const from = $("f-from").value;
+  const to = $("f-to").value;
+  if (from && day < from) return false;
+  if (to && day > to) return false;
+  return true;
+}
+
+const filtersActive = () =>
+  $("f-search").value || $("f-method").value || $("f-from").value || $("f-to").value;
+
+["f-search", "f-method", "f-from", "f-to"].forEach((id) =>
+  $(id).addEventListener("input", () => renderTable())
+);
+
+$("chip-today").addEventListener("click", () => {
+  const today = localDate(new Date());
+  $("f-from").value = today;
+  $("f-to").value = today;
+  renderTable();
+});
+
+$("chip-month").addEventListener("click", () => {
+  const now = new Date();
+  $("f-from").value = localDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  $("f-to").value = localDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  renderTable();
+});
+
+$("f-reset").addEventListener("click", () => {
+  ["f-search", "f-method", "f-from", "f-to"].forEach((id) => { $(id).value = ""; });
+  renderTable();
+});
+
 // ---------- الجدول ----------
+let allTx = [];
+let urls = {};
+
 async function loadTransactions() {
   const { data, error } = await supabase
     .from("transactions")
@@ -139,12 +179,18 @@ async function loadTransactions() {
 
   // روابط مؤقتة للصور (الـ bucket خاص)
   const paths = data.map((t) => t.evidence_path).filter(Boolean);
-  const urls = {};
+  urls = {};
   if (paths.length) {
     const { data: signed } = await supabase.storage.from("evidence").createSignedUrls(paths, 3600);
     (signed || []).forEach((s) => { if (s.signedUrl) urls[s.path] = s.signedUrl; });
   }
 
+  allTx = data;
+  renderTable();
+}
+
+function renderTable() {
+  const data = allTx.filter(matchesFilters);
   const body = $("tx-body");
   body.replaceChildren();
   let total = 0;
@@ -185,6 +231,8 @@ async function loadTransactions() {
   }
 
   $("total").textContent = total.toLocaleString("ar-EG");
+  $("result-count").textContent = data.length.toLocaleString("ar-EG");
+  $("empty").textContent = filtersActive() ? "لا توجد نتائج مطابقة للبحث." : "لا توجد معاملات بعد.";
   $("empty").classList.toggle("hidden", data.length > 0);
 }
 

@@ -1,4 +1,4 @@
--- شغّل هذا الملف مرة واحدة في Supabase > SQL Editor
+
 
 create table if not exists public.transactions (
   id            uuid primary key default gen_random_uuid(),
@@ -11,6 +11,10 @@ create table if not exists public.transactions (
 );
 
 alter table public.transactions enable row level security;
+
+-- صلاحية الوصول للمستخدمين المسجّلين (مطلوبة في مشاريع Supabase الجديدة)
+grant usage on schema public to authenticated;
+grant select, insert, delete on public.transactions to authenticated;
 
 -- أي مستخدم مسجّل دخول فقط يقدر يقرأ/يضيف/يحذف
 create policy "auth select" on public.transactions for select to authenticated using (true);

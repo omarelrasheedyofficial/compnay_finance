@@ -42,11 +42,8 @@
       <h2>إضافة معاملة جديدة</h2>
       <form id="tx-form">
         <label>اسم العميل
-          <select id="client" required></select>
-        </label>
-
-        <label id="client-other-box" class="hidden">اكتب اسم العميل
-          <input type="text" id="client-other">
+          <input type="text" id="client" list="clients-list" placeholder="ابحث أو اكتب اسم العميل" autocomplete="off" required>
+          <datalist id="clients-list"></datalist>
         </label>
 
         <label>المبلغ (جنيه)
@@ -79,6 +76,36 @@
         <h2>المعاملات</h2>
         <strong>الإجمالي: <span id="total">0</span> جنيه</strong>
       </div>
+
+      <div class="filters">
+        <label class="f-search">بحث
+          <input type="search" id="f-search" placeholder="اسم العميل أو ملاحظة أو مبلغ..." autocomplete="off">
+        </label>
+        <label>طريقة الدفع
+          <select id="f-method">
+            <option value="">الكل</option>
+            <option value="cash">كاش</option>
+            <option value="instapay">إنستا باي</option>
+            <option value="vodafone">فودافون كاش</option>
+          </select>
+        </label>
+        <label>من تاريخ
+          <input type="date" id="f-from">
+        </label>
+        <label>إلى تاريخ
+          <input type="date" id="f-to">
+        </label>
+      </div>
+
+      <div class="filter-bar">
+        <div class="chips">
+          <button type="button" class="chip" id="chip-today">اليوم</button>
+          <button type="button" class="chip" id="chip-month">هذا الشهر</button>
+          <button type="button" class="chip" id="f-reset">مسح الفلاتر</button>
+        </div>
+        <span class="result-count"><span id="result-count">0</span> معاملة</span>
+      </div>
+
       <div class="table-wrap">
         <table>
           <thead>
