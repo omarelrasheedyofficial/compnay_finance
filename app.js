@@ -1,4 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { parseSentence } from "./parse.js";
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.APP_CONFIG;
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -16,8 +17,7 @@ let activeIdx = -1;
 const getClientName = () => clientInput.value.trim();
 
 // لو الاسم المكتوب موجود بنفس المعنى (أحمد / احمد) نستخدم الشكل المحفوظ عشان ما يتكررش
-function resolveClientName() {
-  const typed = getClientName();
+function resolveClientName(typed) {
   const existing = clientNames.find((n) => norm(n) === norm(typed));
   return existing || typed;
 }
@@ -155,6 +155,38 @@ $("logout-btn").addEventListener("click", async () => {
   refreshView();
 });
 
+// ---------- حفظ معاملة (من الفورم أو من الصوت) ----------
+async function saveTransaction({ typed, amount, method, file, notes }) {
+  let evidencePath = null;
+  if (file) {
+    const compressed = await compressImage(file);
+    evidencePath = `${crypto.randomUUID()}.jpg`;
+    const { error: upErr } = await supabase.storage
+      .from("evidence")
+      .upload(evidencePath, compressed, { contentType: "image/jpeg" });
+    if (upErr) throw upErr;
+  }
+
+  // عميل جديد؟ نسجّله في جدول العملاء (لو موجود قبل كده نتجاهل التكرار)
+  const name = resolveClientName(typed);
+  if (!clientNames.some((n) => norm(n) === norm(name))) {
+    const { error: cErr } = await supabase.from("clients").insert({ name });
+    if (cErr && cErr.code !== "23505") console.warn("تعذّر حفظ العميل في جدول العملاء:", cErr);
+  }
+
+  const { error } = await supabase.from("transactions").insert({
+    client_name: name,
+    amount,
+    method,
+    evidence_path: evidencePath,
+    notes,
+  });
+  if (error) throw error;
+
+  loadTransactions();
+  return name;
+}
+
 // ---------- الفورم ----------
 $("method").addEventListener("change", () => {
   const needsProof = $("method").value !== "cash";
@@ -183,41 +215,152 @@ $("tx-form").addEventListener("submit", async (e) => {
   btn.disabled = true;
 
   try {
-    let evidencePath = null;
-    const file = $("evidence").files[0];
-    if (file && $("method").value !== "cash") {
-      const compressed = await compressImage(file);
-      evidencePath = `${crypto.randomUUID()}.jpg`;
-      const { error: upErr } = await supabase.storage
-        .from("evidence")
-        .upload(evidencePath, compressed, { contentType: "image/jpeg" });
-      if (upErr) throw upErr;
-    }
-
-    // عميل جديد؟ نسجّله في جدول العملاء (لو موجود قبل كده نتجاهل التكرار)
-    const name = resolveClientName();
-    if (!clientNames.some((n) => norm(n) === norm(name))) {
-      const { error: cErr } = await supabase.from("clients").insert({ name });
-      if (cErr && cErr.code !== "23505") console.warn("تعذّر حفظ العميل في جدول العملاء:", cErr);
-    }
-
-    const { error } = await supabase.from("transactions").insert({
-      client_name: name,
+    const method = $("method").value;
+    await saveTransaction({
+      typed: getClientName(),
       amount,
-      method: $("method").value,
-      evidence_path: evidencePath,
+      method,
+      file: method === "cash" ? null : $("evidence").files[0],
       notes: $("notes").value.trim() || null,
     });
-    if (error) throw error;
-
     e.target.reset();
     $("method").dispatchEvent(new Event("change"));
-    loadTransactions();
   } catch (err) {
     console.error(err);
     msg.textContent = "حصل خطأ أثناء الحفظ: " + (err?.message || err?.error_description || "غير معروف");
   } finally {
     btn.disabled = false;
+  }
+});
+
+// ---------- التسجيل بالصوت ----------
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognizer = null;
+
+const voiceStatus = (text) => { $("voice-status").textContent = text; };
+
+function closeConfirm() {
+  $("voice-confirm").reset();
+  $("voice-confirm").classList.add("hidden");
+}
+
+function updateConfirmState() {
+  const typed = $("v-client").value.trim();
+  const known = clientNames.some((n) => norm(n) === norm(typed));
+  $("v-client-state").textContent = !typed ? "" : known ? "عميل مسجّل" : "عميل جديد، هيتضاف";
+  $("v-evidence-box").classList.toggle("hidden", !["instapay", "vodafone"].includes($("v-method").value));
+}
+
+// يفهم الجملة ويعرضها للمراجعة قبل الحفظ
+function understand(sentence) {
+  if (!sentence.trim()) return;
+  const r = parseSentence(sentence, clientNames);
+  closeConfirm();
+  $("voice-done").classList.add("hidden");
+  $("v-msg").textContent = "";
+  $("v-client").value = r.client;
+  $("v-amount").value = r.amount ?? "";
+  $("v-method").value = r.method ?? "";
+
+  const notes = [];
+  if (r.paidOut) notes.push("انتبه: الموقع بيسجّل الفلوس اللي داخلالك بس، مش اللي بتدفعها.");
+  const missing = [!r.client && "اسم العميل", !r.amount && "المبلغ", !r.method && "طريقة الدفع"].filter(Boolean);
+  if (missing.length) notes.push("ناقص: " + missing.join("، ") + ". اكتبه هنا.");
+  $("voice-warning").textContent = notes.join(" ");
+  $("voice-warning").classList.toggle("hidden", !notes.length);
+
+  updateConfirmState();
+  $("voice-confirm").classList.remove("hidden");
+  voiceStatus("راجع البيانات واضغط تأكيد");
+}
+
+function startListening() {
+  const rec = new Recognition();
+  let failed = false;
+  rec.lang = "ar-EG";
+  rec.interimResults = true;
+  rec.onresult = (e) => {
+    $("voice-text").value = Array.from(e.results, (x) => x[0].transcript).join(" ");
+  };
+  rec.onerror = (e) => {
+    failed = true;
+    const messages = {
+      "not-allowed": "المتصفح مانع المايك. اسمح بيه من إعدادات الموقع.",
+      "service-not-allowed": "المايك مش متاح هنا. استخدم مايك الكيبورد في الخانة.",
+      "no-speech": "ما سمعتش حاجة، جرّب تاني.",
+      network: "محتاج إنترنت عشان الصوت يشتغل.",
+    };
+    voiceStatus(messages[e.error] || "الصوت ما اشتغلش، اكتب الجملة في الخانة.");
+  };
+  rec.onend = () => {
+    recognizer = null;
+    $("mic-btn").classList.remove("listening");
+    $("mic-btn").setAttribute("aria-pressed", "false");
+    if (!failed) understand($("voice-text").value);
+  };
+  try {
+    rec.start();
+  } catch (err) {
+    console.error(err);
+    voiceStatus("الصوت ما اشتغلش، اكتب الجملة في الخانة.");
+    return;
+  }
+  recognizer = rec;
+  closeConfirm();
+  $("voice-text").value = "";
+  $("voice-done").classList.add("hidden");
+  $("mic-btn").classList.add("listening");
+  $("mic-btn").setAttribute("aria-pressed", "true");
+  voiceStatus("بسمعك... اتكلم دلوقتي");
+}
+
+if (Recognition) {
+  $("mic-btn").addEventListener("click", () => (recognizer ? recognizer.stop() : startListening()));
+} else {
+  $("mic-btn").classList.add("hidden");
+  voiceStatus("اكتب الجملة في الخانة، أو استخدم مايك الكيبورد.");
+}
+
+$("voice-text-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  understand($("voice-text").value);
+});
+["v-client", "v-method"].forEach((id) => $(id).addEventListener("input", updateConfirmState));
+$("v-amount").addEventListener("input", (e) => {
+  const cleaned = cleanAmount(e.target.value);
+  if (cleaned !== e.target.value) e.target.value = cleaned;
+});
+$("v-cancel").addEventListener("click", () => {
+  closeConfirm();
+  voiceStatus("اتلغى. اضغط المايك وجرّب تاني.");
+});
+
+$("voice-confirm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("v-msg");
+  const typed = $("v-client").value.trim();
+  const amount = Number(cleanAmount($("v-amount").value));
+  const method = $("v-method").value;
+  msg.textContent = "";
+  if (!typed) { msg.textContent = "اكتب اسم العميل"; return; }
+  if (!Number.isFinite(amount) || amount <= 0) { msg.textContent = "اكتب مبلغ صحيح أكبر من صفر"; return; }
+  if (!method) { msg.textContent = "اختر طريقة الدفع"; return; }
+
+  $("v-save").disabled = true;
+  try {
+    // الصورة هنا اختيارية، حتى مع إنستا باي وفودافون كاش
+    const file = method === "cash" ? null : $("v-evidence").files[0];
+    const name = await saveTransaction({ typed, amount, method, file, notes: null });
+    closeConfirm();
+    $("voice-text").value = "";
+    $("voice-done").textContent = `اتسجّلت: ${name}، ${amount.toLocaleString("ar-EG")} جنيه، ${METHODS[method]}`;
+    $("voice-done").classList.remove("hidden");
+    voiceStatus("اضغط المايك لتسجيل معاملة تانية");
+  } catch (err) {
+    console.error(err);
+    msg.textContent = "حصل خطأ أثناء الحفظ: " + (err?.message || "غير معروف");
+  } finally {
+    $("v-save").disabled = false;
   }
 });
 

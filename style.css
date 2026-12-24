@@ -147,6 +147,43 @@ button.danger:hover { background: #fecaca; }
 #tx-form .wide { grid-column: 1 / -1; }
 .hint { color: var(--muted); font-weight: 400; font-size: .82rem; line-height: 1.5; }
 
+/* ===== التسجيل بالصوت ===== */
+.voice-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.voice-head h2 { margin: 0; }
+.voice-head p { margin: 2px 0 0; }
+button.mic {
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, .35);
+}
+button.mic.listening { background: var(--danger); animation: pulse 1.2s ease-out infinite; }
+@keyframes pulse {
+  from { box-shadow: 0 0 0 0 rgba(220, 38, 38, .45); }
+  to { box-shadow: 0 0 0 16px rgba(220, 38, 38, 0); }
+}
+@media (prefers-reduced-motion: reduce) { button.mic.listening { animation: none; } }
+form.voice-row { display: flex; gap: 8px; }
+.voice-row input { flex: 1; min-width: 0; }
+form.voice-confirm {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: start;
+  margin-top: 14px;
+  padding: 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+}
+.voice-confirm > p, .confirm-actions { grid-column: 1 / -1; }
+.confirm-actions { display: flex; gap: 8px; }
+.confirm-actions button[type="submit"] { flex: 1; }
+.warning { margin: 0; padding: 8px 12px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: .9rem; }
+.success { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: #dcfce7; color: #166534; font-weight: 600; }
+
 /* ===== قائمة العملاء ===== */
 .combo { position: relative; }
 .combo input {

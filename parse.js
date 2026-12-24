@@ -1,0 +1,138 @@
+// تحليل جملة منطوقة مثل: "العميل أحمد محمد دفعلي ألف وخمسمية كاش"
+// بيطلّع منها: اسم العميل، المبلغ، طريقة الدفع. ملف مستقل عشان يتجرّب لوحده.
+
+// توحيد النص: أرقام عربي → إنجليزي، شيل التشكيل، وتوحيد الألف والياء والتاء المربوطة
+export const normalizeArabic = (s) => String(s ?? "")
+  .toLowerCase()
+  .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+  .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+  .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+  .replace(/[أإآ]/g, "ا")
+  .replace(/ى/g, "ي")
+  .replace(/ة/g, "ه")
+  .trim();
+
+// ---------- الأرقام المكتوبة بالكلام ----------
+const SMALL = {
+  واحد: 1, اتنين: 2, اثنين: 2, تلاته: 3, ثلاثه: 3, تلت: 3, اربعه: 4, ربع: 4, اربع: 4, خمسه: 5, خمس: 5,
+  سته: 6, ست: 6, سبعه: 7, سبع: 7, تمانيه: 8, ثمانيه: 8, تمن: 8, تمان: 8, تسعه: 9, تسع: 9,
+  عشره: 10, عشر: 10, حداشر: 11, اتناشر: 12, تلتاشر: 13, اربعتاشر: 14, خمستاشر: 15,
+  ستاشر: 16, سبعتاشر: 17, تمنتاشر: 18, تسعتاشر: 19,
+  عشرين: 20, تلاتين: 30, ثلاثين: 30, اربعين: 40, خمسين: 50, ستين: 60, سبعين: 70,
+  تمانين: 80, ثمانين: 80, تسعين: 90,
+};
+
+const HUNDRED = ["ميه", "مايه", "مئه", "مائه", "ميت", "مئت"];
+const HUNDREDS = { ميتين: 200, مئتين: 200, مائتين: 200, متين: 200 };
+for (const [prefix, n] of Object.entries({
+  تلت: 3, تلات: 3, ثلاث: 3, ربع: 4, اربع: 4, خمس: 5, ست: 6, سبع: 7, تمن: 8, تمان: 8, ثمان: 8, تسع: 9,
+})) {
+  for (const h of HUNDRED) HUNDREDS[prefix + h] = n * 100;
+}
+
+const SCALE = { الف: 1000, الاف: 1000, تلاف: 1000, مليون: 1000000, ملايين: 1000000 };
+const DOUBLE = { الفين: 2000, مليونين: 2000000 };
+const HALF = ["نص", "نصف"];
+
+const isNumberWord = (w) =>
+  w in SMALL || w in HUNDREDS || w in SCALE || w in DOUBLE || HUNDRED.includes(w) || HALF.includes(w);
+
+// "وخمسميه" → "خمسميه"
+function numberToken(tok) {
+  if (/^\d+(\.\d+)?$/.test(tok) || isNumberWord(tok)) return tok;
+  if (tok.startsWith("و")) {
+    const rest = tok.slice(1);
+    if (/^\d+(\.\d+)?$/.test(rest) || isNumberWord(rest)) return rest;
+  }
+  return null;
+}
+
+function groupValue(words) {
+  let total = 0;
+  let current = 0;
+  let lastScale = 0;
+  for (const w of words) {
+    if (/^\d/.test(w)) current += Number(w);
+    else if (w in SMALL) current += SMALL[w];
+    else if (w in HUNDREDS) { current += HUNDREDS[w]; lastScale = 100; }
+    else if (HUNDRED.includes(w)) {
+      current = current > 0 && current < 10 ? current * 100 : current + 100; // "خمس ميه"
+      lastScale = 100;
+    } else if (w in DOUBLE) { total += DOUBLE[w]; lastScale = DOUBLE[w] / 2; }
+    else if (w in SCALE) { total += (current || 1) * SCALE[w]; current = 0; lastScale = SCALE[w]; }
+    else if (HALF.includes(w)) current += lastScale / 2; // "الف ونص"
+  }
+  return total + current;
+}
+
+function findAmount(tokens) {
+  const groups = [];
+  let group = [];
+  for (const t of tokens) {
+    const n = numberToken(t);
+    if (n !== null) group.push(n);
+    else if (t !== "و" && group.length) { groups.push(group); group = []; }
+  }
+  if (group.length) groups.push(group);
+  const values = groups.map(groupValue);
+  return values.length ? Math.max(...values) || null : null;
+}
+
+function findMethod(text) {
+  if (/فودا\s?فون|vodafone/.test(text)) return "vodafone"; // قبل "كاش" عشان "فودافون كاش"
+  if (/انست|insta/.test(text)) return "instapay";
+  if (/كاش|نقدي|نقدا|cash/.test(text)) return "cash";
+  return null;
+}
+
+// كلمات بتنهي اسم العميل
+const STOP = /^(دفع|دفعلي|دفعت|دفعتلي|دفعتله|دعت|دعتلي|ادا|اداني|ادالي|ادي|اديته|اديتله|حول|حولي|حولت|حوللي|بعت|بعتلي|سدد|سددلي|جاب|مبلغ|بمبلغ|قيمه|جنيه|كاش|نقدي|نقدا|انستا.*|انستاباي|فودا.*|عن|طريق|بطريقه|ب|لي|ليا|له|انا)$/;
+const LEAD = /^(العميل|عميل|الزبون|زبون|من|استلمت|قبضت|اخدت|اسمه|الاستاذ|استاذ|مبلغ)$/;
+
+function findClient(words, tokens, clientNames) {
+  // 1) اسم محفوظ موجود في الجملة (الأطول أولاً)
+  const sentence = ` ${tokens.join(" ")} `;
+  const known = [...clientNames]
+    .sort((a, b) => b.length - a.length)
+    .find((n) => sentence.includes(` ${normalizeArabic(n)} `));
+  if (known) return known;
+
+  // 2) اسم جديد: بعد "العميل" أو "من"، وإلا من أول الجملة
+  let start = tokens.findIndex((t) => t === "العميل" || t === "عميل");
+  if (start === -1) start = tokens.indexOf("من");
+  start = start === -1 ? 0 : start;
+
+  while (start < tokens.length && (LEAD.test(tokens[start]) || numberToken(tokens[start]) !== null || tokens[start] === "جنيه")) start++;
+
+  const name = [];
+  for (let i = start; i < tokens.length && name.length < 4; i++) {
+    const t = tokens[i];
+    // "ربيع" و"ستين" ممكن تبقى أرقام، فنقف عند أي رقم
+    const verb = t.replace(/^و(?=دفع|ادا|ادي|حول|بعت|سدد)/, ""); // "ودفعتله"
+    // "على" حرف جر، لكن "علي" اسم (الاتنين بيتوحّدوا بعد التنظيف)
+    if (words[i] === "على" || STOP.test(verb) || numberToken(t) !== null) break;
+    name.push(words[i]);
+  }
+  return name.join(" ");
+}
+
+export function parseSentence(input, clientNames = []) {
+  const clean = String(input ?? "")
+    .replace(/(\d)[,٬](?=\d{3})/g, "$1") // 1,500 → 1500
+    .replace(/(\d)٫(\d)/g, "$1.$2")
+    .replace(/[،,؛!؟?]/g, " ")
+    .replace(/\.(?!\d)/g, " ")
+    .replace(/(^|\s)(ب)(?=[\d٠-٩])/g, "$1$2 ") // "ب500" → "ب 500"
+    .trim();
+  const words = clean.split(/\s+/).filter(Boolean); // الشكل الأصلي (للاسم)
+  const tokens = words.map(normalizeArabic);       // الشكل الموحّد (للمقارنة)
+  const text = tokens.join(" ");
+
+  return {
+    client: findClient(words, tokens, clientNames),
+    amount: findAmount(tokens),
+    method: findMethod(text),
+    // "دفعتله / اديته" معناها إنك أنت اللي دفعت، والموقع بيسجّل الداخل بس
+    paidOut: /(^| )و?(دفعتله|دفعتلها|دفعت له|اديته|اديتله|انا دفعت|حولتله|بعتله)( |$)/.test(text),
+  };
+}

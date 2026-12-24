@@ -4,6 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>سجل المعاملات المالية</title>
+  <!-- تثبيت الموقع كأبلكيشن على الموبايل -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="المعاملات">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -37,6 +44,55 @@
       <h1>سجل المعاملات المالية</h1>
       <button id="logout-btn" class="secondary">تسجيل الخروج</button>
     </header>
+
+    <section class="card voice-card">
+      <div class="voice-head">
+        <button type="button" id="mic-btn" class="mic" aria-label="سجّل بالصوت" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+            <path d="M5 11a7 7 0 0 0 14 0"></path>
+            <path d="M12 18v3"></path>
+          </svg>
+        </button>
+        <div>
+          <h2>سجّل بالصوت</h2>
+          <p id="voice-status" class="hint">اضغط المايك وقول مثلاً: «العميل أحمد محمد دفع ألف وخمسمية كاش»</p>
+        </div>
+      </div>
+
+      <form id="voice-text-form" class="voice-row">
+        <input type="text" id="voice-text" placeholder="أو اكتب الجملة هنا" aria-label="الجملة" autocomplete="off">
+        <button type="submit" class="secondary">تم</button>
+      </form>
+
+      <form id="voice-confirm" class="voice-confirm hidden" novalidate>
+        <p id="voice-warning" class="warning hidden"></p>
+        <label>اسم العميل
+          <input type="text" id="v-client" autocomplete="off">
+          <small id="v-client-state" class="hint"></small>
+        </label>
+        <label>المبلغ (جنيه)
+          <input type="text" id="v-amount" inputmode="decimal" autocomplete="off">
+        </label>
+        <label>طريقة الدفع
+          <select id="v-method">
+            <option value="">اختر طريقة الدفع</option>
+            <option value="cash">كاش</option>
+            <option value="instapay">إنستا باي</option>
+            <option value="vodafone">فودافون كاش</option>
+          </select>
+        </label>
+        <label id="v-evidence-box" class="hidden">صورة التحويل (اختياري)
+          <input type="file" id="v-evidence" accept="image/*">
+        </label>
+        <div class="confirm-actions">
+          <button type="submit" id="v-save">تأكيد وحفظ</button>
+          <button type="button" id="v-cancel" class="secondary">إلغاء</button>
+        </div>
+        <p id="v-msg" class="error"></p>
+      </form>
+      <p id="voice-done" class="success hidden" role="status"></p>
+    </section>
 
     <section class="card">
       <h2>إضافة معاملة جديدة</h2>
