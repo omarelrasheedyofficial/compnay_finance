@@ -36,13 +36,17 @@
       <button type="submit">دخول</button>
       <p id="login-error" class="error"></p>
     </form>
+    <button type="button" class="install-btn secondary">📲 تثبيت التطبيق على الموبايل</button>
   </section>
 
   <!-- التطبيق -->
   <main id="app-view" class="hidden">
     <header class="topbar">
       <h1>سجل المعاملات المالية</h1>
-      <button id="logout-btn" class="secondary">تسجيل الخروج</button>
+      <div class="top-actions">
+        <button type="button" class="install-btn secondary">📲 تثبيت التطبيق</button>
+        <button id="logout-btn" class="secondary">تسجيل الخروج</button>
+      </div>
     </header>
 
     <section class="card voice-card">
@@ -186,6 +190,13 @@
     </section>
   </main>
 
+  <dialog id="install-help">
+    <h2>تثبيت التطبيق</h2>
+    <ol id="install-steps"></ol>
+    <form method="dialog"><button>تمام</button></form>
+  </dialog>
+
+  <script src="install.js"></script>
   <script src="config.js"></script>
   <script type="module" src="app.js"></script>
 </body>
