@@ -1,8 +1,10 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { parseSentence } from "./parse.js";
+import { initAccount } from "./account.js";
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.APP_CONFIG;
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+initAccount(supabase);
 
 const METHODS = { cash: "كاش", instapay: "إنستا باي", vodafone: "فودافون كاش" };
 const $ = (id) => document.getElementById(id);

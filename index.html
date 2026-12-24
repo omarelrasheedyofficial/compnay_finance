@@ -35,6 +35,8 @@
       </label>
       <button type="submit">دخول</button>
       <p id="login-error" class="error"></p>
+      <p id="login-info" class="info" role="status"></p>
+      <button type="button" id="forgot-btn" class="link">نسيت كلمة المرور؟</button>
     </form>
     <button type="button" class="install-btn secondary">📲 تثبيت التطبيق على الموبايل</button>
   </section>
@@ -45,6 +47,7 @@
       <h1>سجل المعاملات المالية</h1>
       <div class="top-actions">
         <button type="button" class="install-btn secondary">📲 تثبيت التطبيق</button>
+        <button type="button" id="change-password-btn" class="secondary">تغيير كلمة المرور</button>
         <button id="logout-btn" class="secondary">تسجيل الخروج</button>
       </div>
     </header>
@@ -189,6 +192,25 @@
       <p id="empty" class="muted hidden">لا توجد معاملات بعد.</p>
     </section>
   </main>
+
+  <dialog id="password-dialog">
+    <h2 id="password-title">تغيير كلمة المرور</h2>
+    <form id="password-form" novalidate>
+      <label id="current-box">كلمة المرور الحالية
+        <input type="password" id="current-password" autocomplete="current-password">
+      </label>
+      <label>كلمة المرور الجديدة (8 على الأقل)
+        <input type="password" id="new-password" autocomplete="new-password">
+      </label>
+      <label>تأكيد كلمة المرور الجديدة
+        <input type="password" id="confirm-password" autocomplete="new-password">
+      </label>
+      <p id="password-msg" class="error"></p>
+      <button type="submit" id="password-save">حفظ</button>
+    </form>
+    <p id="password-done" class="success hidden" role="status">تم تغيير كلمة المرور.</p>
+    <button type="button" id="password-close" class="secondary">إغلاق</button>
+  </dialog>
 
   <dialog id="install-help">
     <h2>تثبيت التطبيق</h2>
