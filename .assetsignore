@@ -1,0 +1,11 @@
+# ملفات ما تترفعش كجزء من الموقع
+.git
+.wrangler
+node_modules
+.env
+.env.*
+.gitignore
+.assetsignore
+wrangler.jsonc
+worker.js
+*.sql

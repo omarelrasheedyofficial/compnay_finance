@@ -1,6 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { parseSentence } from "./parse.js";
 import { initAccount } from "./account.js";
+import { canRecord, startRecording } from "./recorder.js";
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.APP_CONFIG;
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -236,8 +237,8 @@ $("tx-form").addEventListener("submit", async (e) => {
 });
 
 // ---------- التسجيل بالصوت ----------
-const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognizer = null;
+let recording = null;
+let busy = false;
 
 const voiceStatus = (text) => { $("voice-status").textContent = text; };
 
@@ -276,48 +277,65 @@ function understand(sentence) {
   voiceStatus("راجع البيانات واضغط تأكيد");
 }
 
-function startListening() {
-  const rec = new Recognition();
-  let failed = false;
-  rec.lang = "ar-EG";
-  rec.interimResults = true;
-  rec.onresult = (e) => {
-    $("voice-text").value = Array.from(e.results, (x) => x[0].transcript).join(" ");
-  };
-  rec.onerror = (e) => {
-    failed = true;
-    const messages = {
-      "not-allowed": "المتصفح مانع المايك. اسمح بيه من إعدادات الموقع.",
-      "service-not-allowed": "المايك مش متاح هنا. استخدم مايك الكيبورد في الخانة.",
-      "no-speech": "ما سمعتش حاجة، جرّب تاني.",
-      network: "محتاج إنترنت عشان الصوت يشتغل.",
-    };
-    voiceStatus(messages[e.error] || "الصوت ما اشتغلش، اكتب الجملة في الخانة.");
-  };
-  rec.onend = () => {
-    recognizer = null;
-    $("mic-btn").classList.remove("listening");
-    $("mic-btn").setAttribute("aria-pressed", "false");
-    if (!failed) understand($("voice-text").value);
-  };
-  try {
-    rec.start();
-  } catch (err) {
-    console.error(err);
-    voiceStatus("الصوت ما اشتغلش، اكتب الجملة في الخانة.");
-    return;
-  }
-  recognizer = rec;
+// يسجّل الصوت، يبعته للسيرفر يتحوّل لنص، وبعدين يفهم الجملة
+function setListening(on) {
+  $("mic-btn").classList.toggle("listening", on);
+  $("mic-btn").setAttribute("aria-pressed", String(on));
+}
+
+async function sendAudio(blob) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const body = new FormData();
+  body.append("audio", blob, "voice");
+  body.append("names", clientNames.slice(0, 40).join("، "));
+  const res = await fetch("/api/transcribe", {
+    method: "POST",
+    headers: { authorization: `Bearer ${session?.access_token}` },
+    body,
+    signal: AbortSignal.timeout?.(20000),
+  });
+  if (!res.ok) throw new Error(`transcribe ${res.status}`);
+  return (await res.json()).text;
+}
+
+async function listen() {
+  busy = true;
   closeConfirm();
   $("voice-text").value = "";
   $("voice-done").classList.add("hidden");
-  $("mic-btn").classList.add("listening");
-  $("mic-btn").setAttribute("aria-pressed", "true");
-  voiceStatus("بسمعك... اتكلم دلوقتي");
+  try {
+    voiceStatus("لحظة...");
+    recording = await startRecording();
+    setListening(true);
+    voiceStatus("بسمعك... اتكلم، واضغط المايك لما تخلص");
+    const blob = await recording.done;
+    recording = null;
+    setListening(false);
+
+    $("mic-btn").disabled = true;
+    voiceStatus("بحوّل الصوت لكلام...");
+    const text = await sendAudio(blob);
+    if (!text) { voiceStatus("ما سمعتش حاجة، جرّب تاني."); return; }
+    $("voice-text").value = text;
+    understand(text);
+  } catch (err) {
+    console.error(err);
+    voiceStatus(err?.name === "NotAllowedError"
+      ? "المايك ممنوع. اسمح بيه من إعدادات الموبايل للموقع أو التطبيق."
+      : "الصوت ما اشتغلش. جرّب تاني، أو اكتب الجملة في الخانة.");
+  } finally {
+    recording = null;
+    busy = false;
+    setListening(false);
+    $("mic-btn").disabled = false;
+  }
 }
 
-if (Recognition) {
-  $("mic-btn").addEventListener("click", () => (recognizer ? recognizer.stop() : startListening()));
+if (canRecord()) {
+  $("mic-btn").addEventListener("click", () => {
+    if (recording) recording.stop();
+    else if (!busy) listen();
+  });
 } else {
   $("mic-btn").classList.add("hidden");
   voiceStatus("اكتب الجملة في الخانة، أو استخدم مايك الكيبورد.");
