@@ -148,7 +148,7 @@ $("login-form").addEventListener("submit", async (e) => {
     email: $("email").value,
     password: $("password").value,
   });
-  if (error) $("login-error").textContent = "بيانات الدخول غير صحيحة";
+  if (error) $("login-error").textContent = "الإيميل أو كلمة المرور غلط. لو ما عندكش حساب، تواصل مع المسؤول.";
   else refreshView();
 });
 

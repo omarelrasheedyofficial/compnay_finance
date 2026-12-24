@@ -1,60 +1,98 @@
-// تغيير كلمة المرور + "نسيت كلمة المرور"
+// كلمة المرور: أول دخول بباسورد مؤقت + تغيير كلمة المرور + "نسيت كلمة المرور"
 const MIN_LENGTH = 8;
+
+const TITLES = {
+  first: "غيّر كلمة المرور المؤقتة",
+  recovery: "اكتب كلمة مرور جديدة",
+  change: "تغيير كلمة المرور",
+};
 
 export function initAccount(supabase) {
   const $ = (id) => document.getElementById(id);
   const dialog = $("password-dialog");
   const form = $("password-form");
   const message = $("password-msg");
-  let recovery = false; // true لما المستخدم يرجع من لينك "نسيت كلمة المرور"
+  let mode = "change"; // first | recovery | change
+  let locked = false;  // أول دخول: النافذة مش بتتقفل غير بعد التغيير أو الخروج
 
-  // لو لينك الإيميل منتهي أو اتستخدم قبل كده، Supabase بيرجّع الخطأ في الرابط
+  // لازم نقرا الرابط هنا قبل ما Supabase يمسحه
+  let fromResetLink = location.hash.includes("type=recovery");
   if (location.hash.includes("error_description")) {
     $("login-error").textContent = "لينك تغيير كلمة المرور منتهي أو اتستخدم قبل كده. اطلب لينك جديد.";
   }
 
-  function openDialog(isRecovery) {
-    recovery = isRecovery;
+  function openDialog(nextMode) {
+    mode = nextMode;
+    locked = mode === "first";
     form.reset();
     message.textContent = "";
-    $("password-title").textContent = isRecovery ? "اكتب كلمة مرور جديدة" : "تغيير كلمة المرور";
-    $("current-box").classList.toggle("hidden", isRecovery);
-    $("current-password").required = !isRecovery;
+    $("password-title").textContent = TITLES[mode];
+    $("password-note").classList.toggle("hidden", mode !== "first");
+    $("current-box").classList.toggle("hidden", mode === "recovery");
     $("password-done").classList.add("hidden");
     form.classList.remove("hidden");
+    $("password-close").classList.toggle("hidden", locked);
+    $("password-logout").classList.toggle("hidden", !locked);
     if (!dialog.open) dialog.showModal();
   }
 
-  supabase.auth.onAuthStateChange((event) => {
-    if (event === "PASSWORD_RECOVERY") setTimeout(() => openDialog(true), 0);
+  function closeDialog() {
+    locked = false;
+    if (dialog.open) dialog.close();
+  }
+
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") { closeDialog(); return; }
+    if (!session) return;
+    const recovering = event === "PASSWORD_RECOVERY" || fromResetLink;
+    // setTimeout عشان ما ننادّيش Supabase من جوه الـ callback
+    setTimeout(() => {
+      if (recovering) {
+        fromResetLink = false;
+        if (!(dialog.open && mode === "recovery")) openDialog("recovery");
+      } else if (!session.user.user_metadata?.password_changed && !dialog.open) {
+        openDialog("first");
+      }
+    }, 0);
   });
 
-  $("change-password-btn").addEventListener("click", () => openDialog(false));
-  $("password-close").addEventListener("click", () => dialog.close());
+  $("change-password-btn").addEventListener("click", () => openDialog("change"));
+  $("password-close").addEventListener("click", closeDialog);
+  dialog.addEventListener("cancel", (e) => { if (locked) e.preventDefault(); });
+  dialog.addEventListener("close", () => { if (locked) dialog.showModal(); }); // لو Escape اتضغط مرتين
+  $("password-logout").addEventListener("click", async () => {
+    closeDialog();
+    await supabase.auth.signOut();
+    location.reload();
+  });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const needsCurrent = mode !== "recovery";
     const current = $("current-password").value;
     const next = $("new-password").value;
     message.textContent = "";
-    if (!recovery && !current) { message.textContent = "اكتب كلمة المرور الحالية"; return; }
+    if (needsCurrent && !current) { message.textContent = "اكتب كلمة المرور الحالية"; return; }
     if (next.length < MIN_LENGTH) { message.textContent = `كلمة المرور الجديدة لازم ${MIN_LENGTH} حروف أو أرقام على الأقل`; return; }
     if (next !== $("confirm-password").value) { message.textContent = "كلمتا المرور الجديدتان مش زي بعض"; return; }
-    if (!recovery && next === current) { message.textContent = "اختار كلمة مرور مختلفة عن الحالية"; return; }
+    if (needsCurrent && next === current) { message.textContent = "اختار كلمة مرور مختلفة عن الحالية"; return; }
 
     $("password-save").disabled = true;
     try {
-      if (!recovery) {
+      if (needsCurrent) {
         // نتأكد إن كلمة المرور الحالية صح
         const { data: { user } } = await supabase.auth.getUser();
         const { error } = await supabase.auth.signInWithPassword({ email: user.email, password: current });
         if (error) { message.textContent = "كلمة المرور الحالية غلط"; return; }
       }
-      const { error } = await supabase.auth.updateUser({ password: next });
+      const { error } = await supabase.auth.updateUser({ password: next, data: { password_changed: true } });
       if (error) throw error;
-      recovery = false;
+      locked = false;
       form.reset();
       form.classList.add("hidden");
+      $("password-note").classList.add("hidden");
+      $("password-logout").classList.add("hidden");
+      $("password-close").classList.remove("hidden");
       $("password-done").classList.remove("hidden");
     } catch (err) {
       console.error(err);
@@ -64,25 +102,31 @@ export function initAccount(supabase) {
     }
   });
 
-  $("forgot-btn").addEventListener("click", async () => {
-    const out = $("login-error");
-    const info = $("login-info");
-    const email = $("email").value.trim();
-    out.textContent = "";
-    info.textContent = "";
-    if (!email) {
-      out.textContent = "اكتب بريدك الإلكتروني الأول، وبعدين اضغط «نسيت كلمة المرور»";
-      $("email").focus();
-      return;
-    }
-    $("forgot-btn").disabled = true;
+  // ---------- نسيت كلمة المرور ----------
+  const forgot = $("forgot-dialog");
+
+  $("forgot-btn").addEventListener("click", () => {
+    $("forgot-email").value = $("email").value.trim();
+    $("forgot-msg").textContent = "";
+    $("forgot-info").textContent = "";
+    forgot.showModal();
+  });
+  $("forgot-close").addEventListener("click", () => forgot.close());
+
+  $("forgot-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = $("forgot-email").value.trim();
+    $("forgot-msg").textContent = "";
+    $("forgot-info").textContent = "";
+    if (!/^\S+@\S+\.\S+$/.test(email)) { $("forgot-msg").textContent = "اكتب بريد إلكتروني صحيح"; return; }
+    $("forgot-send").disabled = true;
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/` });
-    $("forgot-btn").disabled = false;
+    $("forgot-send").disabled = false;
     if (error) {
       console.error(error);
-      out.textContent = "ما قدرناش نبعت الإيميل دلوقتي. حاول بعد شوية.";
+      $("forgot-msg").textContent = "ما قدرناش نبعت الإيميل دلوقتي. حاول بعد شوية.";
     } else {
-      info.textContent = "لو الإيميل مسجّل عندنا، هيوصلك لينك لتغيير كلمة المرور. بص في Spam كمان.";
+      $("forgot-info").textContent = "لو الإيميل ده ليه حساب، هيوصلك لينك لتغيير كلمة المرور. بص في Spam كمان.";
     }
   });
 }
