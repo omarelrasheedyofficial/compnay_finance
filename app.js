@@ -341,10 +341,6 @@ async function listen() {
 
     $("mic-btn").disabled = true;
     voiceStatus("بحوّل الصوت لكلام...");
-    // عشان المستخدم يسمع اللي اتسجّل: لو الصوت نفسه مش واضح يبقى المشكلة في المايك
-    URL.revokeObjectURL($("voice-play").src);
-    $("voice-play").src = URL.createObjectURL(blob);
-    $("voice-play").classList.remove("hidden");
     const text = await transcribeBest(blob);
     if (!text) { voiceStatus("ما سمعتش حاجة، جرّب تاني."); return; }
     $("voice-text").value = text;
