@@ -249,6 +249,17 @@ export async function readFile(file, XLSX) {
   return table;
 }
 
+// لينكات رسالة جاهزة. المتصفح ما يقدرش يرفق ملف من لينك، فالمستخدم بيرفقه بإيده
+export function mailLinks(to, period) {
+  const subject = encodeURIComponent(`${TITLE} - كشف المعاملات ${period}`.trim());
+  const body = encodeURIComponent("السلام عليكم،\nمرفق كشف المعاملات.");
+  const address = encodeURIComponent(to).replace(/%40/g, "@");
+  return {
+    gmail: `https://mail.google.com/mail/?view=cm&fs=1&to=${address}&su=${subject}&body=${body}`,
+    app: `mailto:${address}?subject=${subject}&body=${body}`,
+  };
+}
+
 // ---------- ربط الأزرار ----------
 // على الموبايل بيفتح قائمة المشاركة (حفظ في الملفات / واتساب)، وعلى الكمبيوتر بينزّل الملف
 async function deliver(data, name, type) {
@@ -296,9 +307,45 @@ export function initTransfer({ getRows, insertRows }) {
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
   onExport("x-html", (rows, period) => deliver(reportPage(rows, period), fileName("html"), "text/html"));
   // PDF: من شاشة الطباعة "حفظ كـ PDF" (بتطلّع العربي مظبوط)
-  onExport("x-pdf", (rows, period) => {
+  const printPdf = (rows, period) => {
     $("print-area").innerHTML = `<style>${REPORT_CSS}</style>${reportBody(rows, period)}`;
     window.print();
+  };
+  onExport("x-pdf", printPdf);
+
+  // ---------- الإرسال بالإيميل ----------
+  const hideReady = () => $("m-ready").classList.add("hidden");
+  ["m-to", "m-kind", "x-direction", "x-from", "x-to"].forEach((id) => $(id).addEventListener("input", hideReady));
+
+  $("mail-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = $("m-msg");
+    const to = $("m-to").value.trim();
+    const { rows, period } = chosen();
+    msg.textContent = "";
+    hideReady();
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) { msg.textContent = "اكتب إيميل صحيح."; return; }
+    if (!rows.length) { msg.textContent = "مفيش معاملات في الاختيار ده."; return; }
+
+    $("m-prepare").disabled = true;
+    try {
+      const pdf = $("m-kind").value === "pdf";
+      if (pdf) printPdf(rows, period);
+      else await deliver(await excelBytes(rows), fileName("xlsx"),
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      const links = mailLinks(to, period);
+      $("m-gmail").href = links.gmail;
+      $("m-app").href = links.app;
+      $("m-note").textContent = pdf
+        ? "احفظ الـPDF من شاشة الطباعة، وبعدين افتح الإيميل وارفق الملف."
+        : `نزّلنا الملف «${fileName("xlsx")}». افتح الإيميل وارفقه من التنزيلات.`;
+      $("m-ready").classList.remove("hidden");
+    } catch (err) {
+      console.error(err);
+      msg.textContent = "ما قدرتش أجهّز الملف. اتأكد من النت وجرّب تاني.";
+    } finally {
+      $("m-prepare").disabled = false;
+    }
   });
 
   $("i-template").addEventListener("click", async () => {

@@ -280,6 +280,29 @@
         <button type="button" id="x-html" class="file-btn"><i class="tile html"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></i><b>HTML</b><small>يفتح في أي متصفح</small></button>
       </div>
       <p id="x-msg" class="error" role="status"></p>
+
+      <form id="mail-form" class="mail-box" novalidate>
+        <h3>ابعت الكشف بالإيميل</h3>
+        <p class="hint">بنفس النوع والفترة اللي فوق.</p>
+        <label>إيميل المستلم
+          <input type="email" id="m-to" dir="ltr" autocomplete="email" placeholder="name@example.com">
+        </label>
+        <label>شكل الملف
+          <select id="m-kind">
+            <option value="excel">Excel</option>
+            <option value="pdf">PDF</option>
+          </select>
+        </label>
+        <button type="submit" id="m-prepare">جهّز الملف</button>
+        <p id="m-msg" class="error" role="status"></p>
+        <div id="m-ready" class="hidden">
+          <p id="m-note" class="warning"></p>
+          <div class="confirm-actions">
+            <a id="m-gmail" class="mail-link" target="_blank" rel="noopener">افتح Gmail</a>
+            <a id="m-app" class="mail-link">برنامج الإيميل</a>
+          </div>
+        </div>
+      </form>
     </section>
 
     <section class="card hidden" data-panel="files">

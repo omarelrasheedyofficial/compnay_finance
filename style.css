@@ -232,6 +232,13 @@ td.amount.out { color: var(--red); }
 .row-actions { display: flex; gap: 6px; }
 .row-actions button.edit { min-height: 38px; min-width: 38px; padding: 8px; border-radius: 11px; background: #e6edfd; color: var(--primary-dark); box-shadow: none; }
 
+.mail-box { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.mail-box h3 { margin: 0; font-size: 1.05rem; }
+.mail-box .hint { margin: 0; }
+#m-ready { display: grid; gap: 8px; }
+#m-ready.hidden { display: none; }
+a.mail-link { flex: 1; text-align: center; padding: 12px; border-radius: 13px; background: #e9eef8; color: var(--navy); font-weight: 700; text-decoration: none; }
+
 /* ===== التصدير والاستيراد ===== */
 .export-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
 .export-filters label { min-width: 0; }
