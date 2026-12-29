@@ -57,7 +57,7 @@ async function transcribe(request, env) {
         vad_filter: true,
         condition_on_previous_text: false,
         // آخر الكلام هو الأهم للموديل، فالجمل المثال بعد الأسماء
-        initial_prompt: `${names}. استلمت مبلغ من العميل عن طريق إنستا باي. دفعت مبلغ كاش. استلمت فودافون كاش.`,
+        initial_prompt: `${names}. استلمت مبلغ من العميل عن طريق إنستا باي. دفعت لمحمد بتاع الكهرباء كاش. استلمت فودافون كاش.`,
       });
       text = result.text;
     }

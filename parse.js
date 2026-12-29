@@ -95,6 +95,31 @@ const OUTGOING = /(^| )و?(انا دفعت|دفعت له|دفعت (?!ليا?( |$
 const STOP = /^(صرفت|اديت|هبعت|هدفع|سددت|بعتله|حولتله|مصاريف|مصروف|دفع|دفعلي|دفعت|دفعتلي|دفعتله|دعت|دعتلي|ادا|اداني|ادالي|ادي|اديته|اديتله|حول|حولي|حولت|حولتلي|حوللي|بعت|بعتلي|سدد|سددلي|جاب|مبلغ|بمبلغ|قيمه|جنيه|كاش|نقدي|نقدا|انست.*|فودا.*|عن|طريق|بطريقه|ب|لي|ليا|له|انا)$/;
 const LEAD = /^(العميله|عميله|العميل|عميل|الزبون|زبون|من|استلمت|قبضت|اخدت|اسمه|الاستاذ|استاذ|مبلغ)$/;
 
+// ---------- البيان: "بتاع الكهرباء"، "عشان السولار"، "مرتب" ----------
+const MARKER = /^(بتاع|بتاعه|بتاعت|عشان|علشان|مقابل|حساب)$/;
+const EXPENSE = /^و?(ال|لل)?(كهربا|كهرباء|سولار|بنزين|جاز|مرتب|مرتبه|مصروف|مصاريف|ايجار|صيانه|تصليح|سلفه|نقل|اسمنت)$/;
+const ENDS_NOTE = /^(من|انا|جنيه|مبلغ|بمبلغ|كاش|نقدي|نقدا|انست.*|فودا.*|عن|طريق|ب|و?(دفع|استلمت|قبضت|حولت|بعت|صرفت).*)$/;
+
+// بيفصل البيان عن باقي الجملة، عشان ما يدخلش في اسم الشخص
+function splitNote(words, tokens) {
+  const used = new Set();
+  for (let i = 0; i < tokens.length; i++) {
+    if (used.has(i)) continue;
+    if (MARKER.test(tokens[i])) {
+      let j = i + 1;
+      while (j < tokens.length && j < i + 4 && numberToken(tokens[j]) === null && !ENDS_NOTE.test(tokens[j])
+        && !(j > i + 1 && tokens[j].startsWith("ل"))) j++;
+      if (j > i + 1) for (let k = i; k < j; k++) used.add(k);
+    } else if (EXPENSE.test(tokens[i])) used.add(i);
+  }
+  const keep = (_, i) => !used.has(i);
+  return {
+    note: words.filter((_, i) => used.has(i)).join(" "),
+    words: words.filter(keep),
+    tokens: tokens.filter(keep),
+  };
+}
+
 function findClient(words, tokens, clientNames, out) {
   // 1) اسم محفوظ موجود في الجملة (الأطول أولاً)
   const sentence = ` ${tokens.join(" ")} `;
@@ -119,13 +144,16 @@ function findClient(words, tokens, clientNames, out) {
     if (words[i] === "على" || STOP.test(verb) || numberToken(t) !== null) break;
     name.push(words[i]);
   }
-  if (name.length || !out) return name.join(" ");
+  if (name.length) return name.join(" ");
 
   // 3) "دفعت لمحمود ..." الاسم جاي بعد الفعل
-  const verbAt = tokens.findIndex((t) => OUT_VERB.test(t) || /^و?(دفعت|حولت|بعت|صرفت)$/.test(t));
+  // وكمان "دفعت لي منى" (هي اللي دفعت)
+  const verbAt = tokens.findIndex((t) => OUT_VERB.test(t) || /^و?(دفعت|حولت|بعت|صرفت)$/.test(t)
+    || (!out && /^و?(دفعلي|دفعتلي|حولي|حولتلي|بعتلي|سددلي)$/.test(t)));
   if (verbAt === -1) return "";
   let i = verbAt + 1;
-  if (tokens[i] === "ل" || tokens[i] === "له") i++;
+  // "دفعت 5500 لمحمد": بنعدّي المبلغ لحد الاسم
+  while (i < tokens.length && (/^(ل|له|لي|ليا|جنيه|مبلغ|و)$/.test(tokens[i]) || numberToken(tokens[i]) !== null)) i++;
   for (; i < tokens.length && name.length < 4; i++) {
     if (words[i] === "على" || STOP.test(tokens[i]) || numberToken(tokens[i]) !== null) break;
     name.push(!name.length && words[i].startsWith("ل") && words[i].length > 3 ? words[i].slice(1) : words[i]);
@@ -147,11 +175,18 @@ export function parseSentence(input, clientNames = []) {
   const text = tokens.join(" ");
 
   const incoming = INCOMING.test(text);
-  const outgoing = OUTGOING.test(text) || tokens.some((t) => OUT_VERB.test(t));
+  // "دفعت محمد..." في أول الجملة يعني أنا اللي دفعت. "سارة دفعت" يعني هي اللي دفعت
+  const paidFirst = /^((انا|النهارده|امبارح) )*و?دفعت(?! ليا?( |$))( |$)/.test(text);
+  const outgoing = paidFirst || OUTGOING.test(text) || tokens.some((t) => OUT_VERB.test(t));
   const direction = outgoing && !incoming ? "out" : "in";
 
+  const rest = splitNote(words, tokens);
+  const client = findClient(rest.words, rest.tokens, clientNames, direction === "out");
+
   return {
-    client: findClient(words, tokens, clientNames, direction === "out"),
+    // مفيش اسم شخص ("دفعت 150 بنزين")؟ البيان نفسه هو الاسم
+    client: client || rest.note,
+    notes: client ? rest.note : "",
     amount: findAmount(tokens),
     method: findMethod(text),
     direction,

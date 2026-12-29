@@ -272,6 +272,7 @@ function understand(sentence) {
   $("v-msg").textContent = "";
   $("v-client").value = r.client;
   $("v-amount").value = r.amount ?? "";
+  $("v-notes").value = r.notes || "";
   $("v-method").value = r.method ?? "";
   $("v-direction").value = r.direction;
 
@@ -400,7 +401,7 @@ $("voice-confirm").addEventListener("submit", async (e) => {
   $("v-save").disabled = true;
   try {
     const file = $("v-evidence").files[0];
-    const name = await saveTransaction({ typed, amount, direction, method, file, notes: null });
+    const name = await saveTransaction({ typed, amount, direction, method, file, notes: $("v-notes").value.trim() || null });
     closeConfirm();
     $("voice-text").value = "";
     $("voice-done").textContent = `اتسجّلت (${DIRECTIONS[direction]}): ${name}، ${amount.toLocaleString("ar-EG")} جنيه، ${METHODS[method]}`;
