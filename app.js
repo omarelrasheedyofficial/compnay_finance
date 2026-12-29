@@ -2,6 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { parseSentence } from "./parse.js";
 import { initAccount } from "./account.js";
 import { canRecord, startRecording } from "./recorder.js";
+import { initTransfer } from "./transfer.js";
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.APP_CONFIG;
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -458,12 +459,24 @@ $("f-reset").addEventListener("click", () => {
 let allTx = [];
 let urls = {};
 
+async function fetchAll() {
+  const rows = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from("transactions")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(rows.length, rows.length + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) return rows;
+  }
+}
+
 async function loadTransactions() {
-  const { data, error } = await supabase
-    .from("transactions")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (error) { console.error(error); return; }
+  let data;
+  try { data = await fetchAll(); } catch (error) { console.error(error); return; }
 
   // روابط مؤقتة للصور (الـ bucket خاص)
   const paths = data.map((t) => t.evidence_path).filter(Boolean);
@@ -550,5 +563,36 @@ async function deleteTransaction(t) {
   if (error) alert("تعذّر الحذف");
   loadTransactions();
 }
+
+// ---------- التبويبات ----------
+const tabs = [...document.querySelectorAll(".tabs button")];
+tabs.forEach((tab) => tab.addEventListener("click", () => {
+  tabs.forEach((b) => b.setAttribute("aria-selected", String(b === tab)));
+  document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== tab.dataset.tab));
+  window.scrollTo(0, 0);
+}));
+
+// قائمة الحساب تتقفل بعد أي اختيار أو ضغطة برّه
+document.addEventListener("click", (e) => {
+  const menu = $("account-menu");
+  if (menu.open && (!menu.contains(e.target) || e.target.closest("button"))) menu.open = false;
+});
+
+// ---------- التصدير والاستيراد ----------
+initTransfer({
+  getRows: () => allTx,
+  async insertRows(rows) {
+    // كل الصفوف في طلب واحد: يا كلها تتسجّل يا ولا حاجة
+    const { error } = await supabase.from("transactions").insert(rows);
+    if (error) throw error;
+    const fresh = [...new Set(rows.map((r) => r.client_name))]
+      .filter((n) => !clientNames.some((c) => norm(c) === norm(n)));
+    for (const name of fresh) {
+      const { error: cErr } = await supabase.from("clients").insert({ name });
+      if (cErr && cErr.code !== "23505") console.warn("تعذّر حفظ الاسم:", cErr);
+    }
+    await loadTransactions();
+  },
+});
 
 refreshView();

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>المتحدة للثلج</title>
   <!-- تثبيت الموقع كأبلكيشن على الموبايل -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -31,21 +31,28 @@
       <p id="login-error" class="error"></p>
       <button type="button" id="forgot-btn" class="link">نسيت كلمة المرور؟</button>
     </form>
-    <button type="button" class="install-btn secondary">📲 تثبيت التطبيق على الموبايل</button>
   </section>
 
   <!-- التطبيق -->
   <main id="app-view" class="hidden">
     <header class="topbar">
       <div class="brand"><img src="icons/logo.png" alt="" width="52" height="52"><h1>المتحدة للثلج</h1></div>
-      <div class="top-actions">
-        <button type="button" class="install-btn secondary">📲 تثبيت التطبيق</button>
-        <button type="button" id="change-password-btn" class="secondary">تغيير كلمة المرور</button>
-        <button id="logout-btn" class="secondary">تسجيل الخروج</button>
-      </div>
+      <details id="account-menu" class="menu">
+        <summary aria-label="الحساب">⚙️</summary>
+        <div class="menu-items">
+          <button type="button" id="change-password-btn" class="secondary">تغيير كلمة المرور</button>
+          <button type="button" id="logout-btn" class="secondary">تسجيل الخروج</button>
+        </div>
+      </details>
     </header>
 
-    <section class="card voice-card">
+    <nav class="tabs" role="tablist" aria-label="أقسام التطبيق">
+      <button type="button" role="tab" data-tab="add" aria-selected="true"><span aria-hidden="true">➕</span> تسجيل</button>
+      <button type="button" role="tab" data-tab="list" aria-selected="false"><span aria-hidden="true">📋</span> المعاملات</button>
+      <button type="button" role="tab" data-tab="files" aria-selected="false"><span aria-hidden="true">📁</span> تصدير واستيراد</button>
+    </nav>
+
+    <section class="card voice-card" data-panel="add">
       <div class="voice-head">
         <button type="button" id="mic-btn" class="mic" aria-label="سجّل بالصوت" aria-pressed="false">
           <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -100,7 +107,7 @@
       <p id="voice-done" class="success hidden" role="status"></p>
     </section>
 
-    <section class="card">
+    <section class="card" data-panel="add">
       <h2>إضافة معاملة جديدة</h2>
       <form id="tx-form">
         <fieldset class="seg wide">
@@ -143,7 +150,7 @@
       </form>
     </section>
 
-    <section class="card">
+    <section class="card hidden" data-panel="list">
       <div class="table-head">
         <h2>المعاملات</h2>
         <div class="totals">
@@ -208,7 +215,55 @@
       </div>
       <p id="empty" class="muted hidden">لا توجد معاملات بعد.</p>
     </section>
+
+    <section class="card hidden" data-panel="files">
+      <h2>تصدير البيانات</h2>
+      <p class="hint">اختار النوع والفترة (سيبهم فاضيين لو عاوز كل حاجة)، وبعدين شكل الملف.</p>
+      <div class="export-filters">
+        <label>النوع
+          <select id="x-direction">
+            <option value="">داخل وخارج</option>
+            <option value="in">داخل بس</option>
+            <option value="out">خارج بس</option>
+          </select>
+        </label>
+        <label>من تاريخ
+          <input type="date" id="x-from">
+        </label>
+        <label>إلى تاريخ
+          <input type="date" id="x-to">
+        </label>
+      </div>
+      <div class="export-buttons">
+        <button type="button" id="x-excel" class="file-btn"><b>Excel</b><small>جدول تقدر تعدّل عليه</small></button>
+        <button type="button" id="x-pdf" class="file-btn"><b>PDF</b><small>للطباعة أو الإرسال</small></button>
+        <button type="button" id="x-html" class="file-btn"><b>HTML</b><small>يفتح في أي متصفح</small></button>
+      </div>
+      <p id="x-msg" class="error" role="status"></p>
+    </section>
+
+    <section class="card hidden" data-panel="files">
+      <h2>استيراد بيانات</h2>
+      <p class="hint">من ملف Excel أو CSV. الأعمدة: التاريخ، الاسم، النوع (داخل/خارج)، طريقة الدفع، المبلغ، ملاحظات. هتشوف ملخص قبل ما أي حاجة تتسجّل.</p>
+      <button type="button" id="i-template" class="secondary">⬇ نزّل نموذج فاضي</button>
+      <label class="drop">اختار الملف
+        <input type="file" id="i-file" accept=".xlsx,.xls,.csv">
+      </label>
+      <p id="i-msg" class="error" role="status"></p>
+      <div id="i-preview" class="preview hidden">
+        <p id="i-summary"></p>
+        <ul id="i-errors" class="error"></ul>
+        <label id="i-dup-box" class="check"><input type="checkbox" id="i-include-dup"> استورد المتكرر كمان</label>
+        <div class="confirm-actions">
+          <button type="button" id="i-confirm">استيراد</button>
+          <button type="button" id="i-cancel" class="secondary">إلغاء</button>
+        </div>
+      </div>
+      <p id="i-done" class="success hidden" role="status"></p>
+    </section>
   </main>
+
+  <div id="print-area"></div>
 
   <dialog id="password-dialog">
     <h2 id="password-title">تغيير كلمة المرور</h2>
@@ -245,13 +300,6 @@
     <button type="button" id="forgot-close" class="secondary">رجوع</button>
   </dialog>
 
-  <dialog id="install-help">
-    <h2>تثبيت التطبيق</h2>
-    <ol id="install-steps"></ol>
-    <form method="dialog"><button>تمام</button></form>
-  </dialog>
-
-  <script src="install.js"></script>
   <script src="config.js"></script>
   <script type="module" src="app.js"></script>
 </body>
