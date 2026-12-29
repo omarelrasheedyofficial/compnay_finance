@@ -44,7 +44,7 @@ async function transcribe(request, env) {
       language: "ar",
       vad_filter: true,
       condition_on_previous_text: false,
-      initial_prompt: `تسجيل معاملة مالية بالعربي المصري: العميل دفع مبلغ كاش أو انستا باي أو فودافون كاش. ${names}`,
+      initial_prompt: `تسجيل معاملة مالية بالعربي المصري: العميل دفعلي مبلغ، أو دفعت لحد مبلغ، كاش أو انستا باي أو فودافون كاش. ${names}`,
     });
     return json({ text: (result.text || "").trim() });
   } catch (err) {

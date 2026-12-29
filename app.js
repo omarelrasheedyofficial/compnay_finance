@@ -10,6 +10,15 @@ initAccount(supabase);
 const METHODS = { cash: "كاش", instapay: "إنستا باي", vodafone: "فودافون كاش" };
 const $ = (id) => document.getElementById(id);
 
+// داخل = فلوس استلمتها، خارج = فلوس دفعتها (المعاملات القديمة كلها داخل)
+const DIRECTIONS = { in: "داخل", out: "خارج" };
+const dirOf = (t) => (t.direction === "out" ? "out" : "in");
+const formDirection = () => document.querySelector('input[name="direction"]:checked').value;
+const updateNameLabel = () => {
+  $("client-label").textContent = formDirection() === "out" ? "دفعت لمين؟" : "استلمت من مين؟";
+};
+document.querySelectorAll('input[name="direction"]').forEach((r) => r.addEventListener("change", updateNameLabel));
+
 // ---------- قائمة العملاء (محفوظة في جدول clients في Supabase) ----------
 // أي اسم جديد بيتكتب بيتسجّل في الجدول، وبيظهر في القائمة تلقائياً بعد كده.
 let clientNames = [];
@@ -83,7 +92,7 @@ function renderClientList() {
     const li = document.createElement("li");
     li.className = "new-item";
     li.setAttribute("role", "option");
-    li.textContent = `＋ إضافة «${typed}» كعميل جديد`;
+    li.textContent = `＋ إضافة «${typed}» كاسم جديد`;
     li.addEventListener("mousedown", (e) => { e.preventDefault(); closeClientList(); });
     clientList.append(li);
   }
@@ -159,7 +168,7 @@ $("logout-btn").addEventListener("click", async () => {
 });
 
 // ---------- حفظ معاملة (من الفورم أو من الصوت) ----------
-async function saveTransaction({ typed, amount, method, file, notes }) {
+async function saveTransaction({ typed, amount, direction, method, file, notes }) {
   let evidencePath = null;
   if (file) {
     const compressed = await compressImage(file);
@@ -180,6 +189,7 @@ async function saveTransaction({ typed, amount, method, file, notes }) {
   const { error } = await supabase.from("transactions").insert({
     client_name: name,
     amount,
+    direction,
     method,
     evidence_path: evidencePath,
     notes,
@@ -211,7 +221,7 @@ $("tx-form").addEventListener("submit", async (e) => {
     return;
   }
   if (!getClientName()) {
-    msg.textContent = "اختر العميل أو اكتب اسمه";
+    msg.textContent = "اختر الاسم أو اكتبه";
     clientInput.focus();
     return;
   }
@@ -222,12 +232,14 @@ $("tx-form").addEventListener("submit", async (e) => {
     await saveTransaction({
       typed: getClientName(),
       amount,
+      direction: formDirection(),
       method,
       file: method === "cash" ? null : $("evidence").files[0],
       notes: $("notes").value.trim() || null,
     });
     e.target.reset();
     $("method").dispatchEvent(new Event("change"));
+    updateNameLabel();
   } catch (err) {
     console.error(err);
     msg.textContent = "حصل خطأ أثناء الحفظ: " + (err?.message || err?.error_description || "غير معروف");
@@ -250,7 +262,7 @@ function closeConfirm() {
 function updateConfirmState() {
   const typed = $("v-client").value.trim();
   const known = clientNames.some((n) => norm(n) === norm(typed));
-  $("v-client-state").textContent = !typed ? "" : known ? "عميل مسجّل" : "عميل جديد، هيتضاف";
+  $("v-client-state").textContent = !typed ? "" : known ? "اسم مسجّل" : "اسم جديد، هيتضاف";
   $("v-evidence-box").classList.toggle("hidden", !["instapay", "vodafone"].includes($("v-method").value));
 }
 
@@ -264,10 +276,11 @@ function understand(sentence) {
   $("v-client").value = r.client;
   $("v-amount").value = r.amount ?? "";
   $("v-method").value = r.method ?? "";
+  $("v-direction").value = r.direction;
 
   const notes = [];
-  if (r.paidOut) notes.push("انتبه: الموقع بيسجّل الفلوس اللي داخلالك بس، مش اللي بتدفعها.");
-  const missing = [!r.client && "اسم العميل", !r.amount && "المبلغ", !r.method && "طريقة الدفع"].filter(Boolean);
+  if (r.unsureDirection) notes.push("اتأكد من النوع: داخل ولا خارج؟");
+  const missing = [!r.client && "الاسم", !r.amount && "المبلغ", !r.method && "طريقة الدفع"].filter(Boolean);
   if (missing.length) notes.push("ناقص: " + missing.join("، ") + ". اكتبه هنا.");
   $("voice-warning").textContent = notes.join(" ");
   $("voice-warning").classList.toggle("hidden", !notes.length);
@@ -361,8 +374,9 @@ $("voice-confirm").addEventListener("submit", async (e) => {
   const typed = $("v-client").value.trim();
   const amount = Number(cleanAmount($("v-amount").value));
   const method = $("v-method").value;
+  const direction = $("v-direction").value;
   msg.textContent = "";
-  if (!typed) { msg.textContent = "اكتب اسم العميل"; return; }
+  if (!typed) { msg.textContent = "اكتب الاسم"; return; }
   if (!Number.isFinite(amount) || amount <= 0) { msg.textContent = "اكتب مبلغ صحيح أكبر من صفر"; return; }
   if (!method) { msg.textContent = "اختر طريقة الدفع"; return; }
 
@@ -370,10 +384,10 @@ $("voice-confirm").addEventListener("submit", async (e) => {
   try {
     // الصورة هنا اختيارية، حتى مع إنستا باي وفودافون كاش
     const file = method === "cash" ? null : $("v-evidence").files[0];
-    const name = await saveTransaction({ typed, amount, method, file, notes: null });
+    const name = await saveTransaction({ typed, amount, direction, method, file, notes: null });
     closeConfirm();
     $("voice-text").value = "";
-    $("voice-done").textContent = `اتسجّلت: ${name}، ${amount.toLocaleString("ar-EG")} جنيه، ${METHODS[method]}`;
+    $("voice-done").textContent = `اتسجّلت (${DIRECTIONS[direction]}): ${name}، ${amount.toLocaleString("ar-EG")} جنيه، ${METHODS[method]}`;
     $("voice-done").classList.remove("hidden");
     voiceStatus("اضغط المايك لتسجيل معاملة تانية");
   } catch (err) {
@@ -399,9 +413,11 @@ const localDate = (d) => new Date(d).toLocaleDateString("en-CA"); // YYYY-MM-DD 
 function matchesFilters(t) {
   const q = norm($("f-search").value);
   if (q) {
-    const hay = norm(`${t.client_name} ${t.notes || ""} ${t.amount} ${METHODS[t.method] || ""}`);
+    const hay = norm(`${t.client_name} ${t.notes || ""} ${t.amount} ${METHODS[t.method] || ""} ${DIRECTIONS[dirOf(t)]}`);
     if (!q.split(/\s+/).every((word) => hay.includes(word))) return false;
   }
+  const direction = $("f-direction").value;
+  if (direction && dirOf(t) !== direction) return false;
   const method = $("f-method").value;
   if (method && t.method !== method) return false;
   const day = localDate(t.created_at);
@@ -413,9 +429,9 @@ function matchesFilters(t) {
 }
 
 const filtersActive = () =>
-  $("f-search").value || $("f-method").value || $("f-from").value || $("f-to").value;
+  $("f-search").value || $("f-direction").value || $("f-method").value || $("f-from").value || $("f-to").value;
 
-["f-search", "f-method", "f-from", "f-to"].forEach((id) =>
+["f-search", "f-direction", "f-method", "f-from", "f-to"].forEach((id) =>
   $(id).addEventListener("input", () => renderTable())
 );
 
@@ -434,7 +450,7 @@ $("chip-month").addEventListener("click", () => {
 });
 
 $("f-reset").addEventListener("click", () => {
-  ["f-search", "f-method", "f-from", "f-to"].forEach((id) => { $(id).value = ""; });
+  ["f-search", "f-direction", "f-method", "f-from", "f-to"].forEach((id) => { $(id).value = ""; });
   renderTable();
 });
 
@@ -478,18 +494,21 @@ function renderTable() {
   const data = allTx.filter(matchesFilters);
   const body = $("tx-body");
   body.replaceChildren();
-  let total = 0;
+  const totals = { in: 0, out: 0 };
 
   for (const t of data) {
-    total += Number(t.amount);
+    const direction = dirOf(t);
+    totals[direction] += Math.round(Number(t.amount) * 100); // بالقروش عشان الكسور
     const tr = document.createElement("tr");
     const cell = (text) => { const td = document.createElement("td"); td.textContent = text; tr.append(td); return td; };
 
     cell(new Date(t.created_at).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }));
     cell(t.client_name);
+    const d = cell(""); const kind = document.createElement("span");
+    kind.className = `badge ${direction}`; kind.textContent = DIRECTIONS[direction]; d.append(kind);
     const m = cell(""); const badge = document.createElement("span");
     badge.className = "badge"; badge.textContent = METHODS[t.method] || t.method; m.append(badge);
-    cell(Number(t.amount).toLocaleString("ar-EG"));
+    cell(Number(t.amount).toLocaleString("ar-EG")).className = `amount ${direction}`;
 
     const ev = cell("—");
     if (urls[t.evidence_path]) {
@@ -509,13 +528,16 @@ function renderTable() {
     del.onclick = () => deleteTransaction(t);
     act.append(del);
 
-    const labels = ["التاريخ", "العميل", "طريقة الدفع", "المبلغ", "الدليل", "ملاحظات", ""];
+    const labels = ["التاريخ", "الاسم", "النوع", "طريقة الدفع", "المبلغ", "الدليل", "ملاحظات", ""];
     [...tr.children].forEach((td, i) => { td.dataset.label = labels[i]; });
 
     body.append(tr);
   }
 
-  $("total").textContent = total.toLocaleString("ar-EG");
+  const money = (piasters) => (piasters / 100).toLocaleString("ar-EG");
+  $("total-in").textContent = money(totals.in);
+  $("total-out").textContent = money(totals.out);
+  $("total-net").textContent = money(totals.in - totals.out);
   $("result-count").textContent = data.length.toLocaleString("ar-EG");
   $("empty").textContent = filtersActive() ? "لا توجد نتائج مطابقة للبحث." : "لا توجد معاملات بعد.";
   $("empty").classList.toggle("hidden", data.length > 0);

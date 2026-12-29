@@ -4,8 +4,8 @@
   --text: #0f172a;
   --muted: #64748b;
   --border: #e2e8f0;
-  --primary: #2563eb;
-  --primary-dark: #1d4ed8;
+  --primary: #1f3a68;
+  --primary-dark: #16294a;
   --danger: #dc2626;
   --radius: 14px;
 }
@@ -46,7 +46,7 @@ h2 { font-size: 1.1rem; margin: 0 0 14px; }
 body:has(#login-view:not(.hidden)) {
   min-height: 100vh;
   background:
-    radial-gradient(circle at 15% 10%, rgba(37, 99, 235, .22), transparent 45%),
+    radial-gradient(circle at 15% 10%, rgba(31, 58, 104, .22), transparent 45%),
     radial-gradient(circle at 85% 90%, rgba(16, 185, 129, .18), transparent 45%),
     var(--bg);
 }
@@ -57,20 +57,10 @@ body:has(#login-view:not(.hidden)) {
   border: 1px solid rgba(255, 255, 255, .7);
   box-shadow: 0 10px 40px rgba(15, 23, 42, .12);
 }
-.login .logo {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 14px;
-  display: grid;
-  place-items: center;
-  border-radius: 18px;
-  color: #fff;
-  background: linear-gradient(135deg, #2563eb, #4f46e5);
-  box-shadow: 0 8px 20px rgba(37, 99, 235, .35);
-}
+.login img.logo { display: block; margin: -10px auto 6px; }
 .login h1 { text-align: center; margin: 0 0 4px; font-size: 1.3rem; }
 .login .subtitle { text-align: center; margin: 0 0 22px; color: var(--muted); font-size: .92rem; }
-.login button[type="submit"] { margin-top: 4px; box-shadow: 0 4px 12px rgba(37, 99, 235, .3); }
+.login button[type="submit"] { margin-top: 4px; box-shadow: 0 4px 12px rgba(31, 58, 104, .3); }
 .login .error { text-align: center; }
 
 form { display: grid; gap: 14px; }
@@ -95,7 +85,7 @@ input, select {
 input:focus, select:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, .18);
+  box-shadow: 0 0 0 3px rgba(31, 58, 104, .18);
 }
 input[type="file"] { padding: 8px; font-size: .85rem; }
 
@@ -137,12 +127,30 @@ button.danger:hover { background: #fecaca; }
   margin-bottom: 12px;
 }
 .table-head h2 { margin: 0; }
-.table-head strong {
-  background: #dcfce7;
-  color: #166534;
-  padding: 6px 14px;
-  border-radius: 999px;
-}
+.totals { display: flex; flex-wrap: wrap; gap: 8px; }
+.totals strong { padding: 6px 14px; border-radius: 999px; }
+.totals .in { background: #dcfce7; color: #166534; }
+.totals .out { background: #fee2e2; color: #991b1b; }
+.totals .net { background: var(--primary); color: #fff; }
+.badge.in { background: #dcfce7; color: #166534; }
+.badge.out { background: #fee2e2; color: #991b1b; }
+td.amount { font-weight: 700; }
+td.amount.in { color: #166534; }
+td.amount.out { color: #991b1b; }
+
+/* ===== داخل / خارج ===== */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+.seg span { display: grid; place-items: center; min-height: 48px; border: 2px solid var(--border); border-radius: 12px; cursor: pointer; }
+.seg input[value="in"]:checked + span { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.seg input[value="out"]:checked + span { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+.seg input:focus-visible + span { outline: 3px solid var(--primary); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ===== اللوجو ===== */
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { border-radius: 50%; background: #fff; }
 
 #tx-form .wide { grid-column: 1 / -1; }
 .hint { color: var(--muted); font-weight: 400; font-size: .82rem; line-height: 1.5; }
@@ -181,7 +189,7 @@ button.mic {
   place-items: center;
   padding: 0;
   border-radius: 50%;
-  box-shadow: 0 6px 16px rgba(37, 99, 235, .35);
+  box-shadow: 0 6px 16px rgba(31, 58, 104, .35);
 }
 button.mic.listening { background: var(--danger); animation: pulse 1.2s ease-out infinite; }
 @keyframes pulse {
@@ -264,7 +272,7 @@ form.voice-confirm {
 /* ===== البحث والفلاتر ===== */
 .filters {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
   gap: 12px;
   padding: 14px;
   margin-bottom: 10px;
@@ -311,13 +319,16 @@ td img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; borde
 /* ======== الموبايل: الجدول يتحول لكروت ======== */
 @media (max-width: 700px) {
   main { padding: 10px; }
+  .topbar { flex-direction: column; align-items: stretch; }
+  .brand { justify-content: center; }
+  .top-actions { justify-content: center; }
+  .top-actions button { flex: 1 1 auto; padding: 8px 10px; font-size: 14px; }
   .card { padding: 16px; border-radius: 12px; }
   .login { margin-top: 6vh; }
   h1 { font-size: 1.15rem; }
   #tx-form { grid-template-columns: 1fr; }
   .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 12px; }
-  .filters .f-search,
-  .filters label:nth-child(2) { grid-column: 1 / -1; }
+  .filters .f-search { grid-column: 1 / -1; }
   .filter-bar { flex-direction: column-reverse; align-items: stretch; }
   .result-count { text-align: center; }
   input, select, button { font-size: 16px; } /* يمنع تكبير الصفحة تلقائياً في iPhone */

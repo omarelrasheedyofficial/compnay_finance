@@ -1,5 +1,5 @@
 // تحليل جملة منطوقة مثل: "العميل أحمد محمد دفعلي ألف وخمسمية كاش"
-// بيطلّع منها: اسم العميل، المبلغ، طريقة الدفع. ملف مستقل عشان يتجرّب لوحده.
+// بيطلّع منها: الاسم، المبلغ، طريقة الدفع، والنوع (داخل/خارج). ملف مستقل عشان يتجرّب لوحده.
 
 // توحيد النص: أرقام عربي → إنجليزي، شيل التشكيل، وتوحيد الألف والياء والتاء المربوطة
 export const normalizeArabic = (s) => String(s ?? "")
@@ -85,20 +85,26 @@ function findMethod(text) {
   return null;
 }
 
-// كلمات بتنهي اسم العميل
-const STOP = /^(دفع|دفعلي|دفعت|دفعتلي|دفعتله|دعت|دعتلي|ادا|اداني|ادالي|ادي|اديته|اديتله|حول|حولي|حولت|حوللي|بعت|بعتلي|سدد|سددلي|جاب|مبلغ|بمبلغ|قيمه|جنيه|كاش|نقدي|نقدا|انستا.*|انستاباي|فودا.*|عن|طريق|بطريقه|ب|لي|ليا|له|انا)$/;
-const LEAD = /^(العميل|عميل|الزبون|زبون|من|استلمت|قبضت|اخدت|اسمه|الاستاذ|استاذ|مبلغ)$/;
+// فلوس داخلة: حد دفعلك أو حوّلك
+const INCOMING = /(^| )و?(دفعلي|دفعتلي|دفع لي|دفعت لي|دفع ليا|دفعت ليا|اداني|ادالي|ادتني|حولي|حوللي|بعتلي|سددلي|استلمت|قبضت|اخدت)( |$)/;
+// فلوس خارجة: إنت اللي دفعت
+const OUT_VERB = /^و?(دفعتله|دفعتلها|اديت|اديته|اديتها|اديتله|حولتله|حولتلها|بعتله|بعتلها|صرفت|سددت|هبعت|هدفع|جبت)$/;
+const OUTGOING = /(^| )و?(انا دفعت|دفعت له|دفعت (?!ليا?( |$))ل|حولت (?!ليا?( |$))ل|بعت (?!ليا?( |$))ل|مصاريف|مصروف)/;
 
-function findClient(words, tokens, clientNames) {
+// كلمات بتنهي اسم العميل
+const STOP = /^(صرفت|اديت|هبعت|هدفع|سددت|بعتله|حولتله|مصاريف|مصروف|دفع|دفعلي|دفعت|دفعتلي|دفعتله|دعت|دعتلي|ادا|اداني|ادالي|ادي|اديته|اديتله|حول|حولي|حولت|حولتلي|حوللي|بعت|بعتلي|سدد|سددلي|جاب|مبلغ|بمبلغ|قيمه|جنيه|كاش|نقدي|نقدا|انستا.*|انستاباي|فودا.*|عن|طريق|بطريقه|ب|لي|ليا|له|انا)$/;
+const LEAD = /^(العميله|عميله|العميل|عميل|الزبون|زبون|من|استلمت|قبضت|اخدت|اسمه|الاستاذ|استاذ|مبلغ)$/;
+
+function findClient(words, tokens, clientNames, out) {
   // 1) اسم محفوظ موجود في الجملة (الأطول أولاً)
   const sentence = ` ${tokens.join(" ")} `;
   const known = [...clientNames]
     .sort((a, b) => b.length - a.length)
-    .find((n) => sentence.includes(` ${normalizeArabic(n)} `));
+    .find((n) => [" ", " ل"].some((lead) => sentence.includes(`${lead}${normalizeArabic(n)} `)));
   if (known) return known;
 
   // 2) اسم جديد: بعد "العميل" أو "من"، وإلا من أول الجملة
-  let start = tokens.findIndex((t) => t === "العميل" || t === "عميل");
+  let start = tokens.findIndex((t) => t === "العميل" || t === "عميل" || t === "العميله");
   if (start === -1) start = tokens.indexOf("من");
   start = start === -1 ? 0 : start;
 
@@ -112,6 +118,17 @@ function findClient(words, tokens, clientNames) {
     // "على" حرف جر، لكن "علي" اسم (الاتنين بيتوحّدوا بعد التنظيف)
     if (words[i] === "على" || STOP.test(verb) || numberToken(t) !== null) break;
     name.push(words[i]);
+  }
+  if (name.length || !out) return name.join(" ");
+
+  // 3) "دفعت لمحمود ..." الاسم جاي بعد الفعل
+  const verbAt = tokens.findIndex((t) => OUT_VERB.test(t) || /^و?(دفعت|حولت|بعت|صرفت)$/.test(t));
+  if (verbAt === -1) return "";
+  let i = verbAt + 1;
+  if (tokens[i] === "ل" || tokens[i] === "له") i++;
+  for (; i < tokens.length && name.length < 4; i++) {
+    if (words[i] === "على" || STOP.test(tokens[i]) || numberToken(tokens[i]) !== null) break;
+    name.push(!name.length && words[i].startsWith("ل") && words[i].length > 3 ? words[i].slice(1) : words[i]);
   }
   return name.join(" ");
 }
@@ -128,11 +145,15 @@ export function parseSentence(input, clientNames = []) {
   const tokens = words.map(normalizeArabic);       // الشكل الموحّد (للمقارنة)
   const text = tokens.join(" ");
 
+  const incoming = INCOMING.test(text);
+  const outgoing = OUTGOING.test(text) || tokens.some((t) => OUT_VERB.test(t));
+  const direction = outgoing && !incoming ? "out" : "in";
+
   return {
-    client: findClient(words, tokens, clientNames),
+    client: findClient(words, tokens, clientNames, direction === "out"),
     amount: findAmount(tokens),
     method: findMethod(text),
-    // "دفعتله / اديته" معناها إنك أنت اللي دفعت، والموقع بيسجّل الداخل بس
-    paidOut: /(^| )و?(دفعتله|دفعتلها|دفعت له|اديته|اديتله|انا دفعت|حولتله|بعتله)( |$)/.test(text),
+    direction,
+    unsureDirection: incoming && outgoing, // الجملة فيها الاتنين
   };
 }

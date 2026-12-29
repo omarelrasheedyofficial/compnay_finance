@@ -3,28 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>سجل المعاملات المالية</title>
+  <title>المتحدة للثلج</title>
   <!-- تثبيت الموقع كأبلكيشن على الموبايل -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="theme-color" content="#1f3a68">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="المعاملات">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="المتحدة للثلج">
+  <link rel="apple-touch-icon" href="icons/ice-apple.png">
+  <link rel="icon" type="image/png" href="icons/ice-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <!-- تسجيل الدخول -->
   <section id="login-view" class="card login hidden">
-    <div class="logo" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="2.5" y="6" width="19" height="13" rx="3"></rect>
-        <path d="M2.5 10h19"></path>
-        <path d="M6.5 15h4"></path>
-      </svg>
-    </div>
-    <h1>سجل المعاملات المالية</h1>
+    <img class="logo" src="icons/logo.png" alt="" width="130" height="130">
+    <h1>المتحدة للثلج</h1>
     <p class="subtitle">سجّل الدخول للمتابعة</p>
     <form id="login-form">
       <label>البريد الإلكتروني
@@ -43,7 +37,7 @@
   <!-- التطبيق -->
   <main id="app-view" class="hidden">
     <header class="topbar">
-      <h1>سجل المعاملات المالية</h1>
+      <div class="brand"><img src="icons/logo.png" alt="" width="52" height="52"><h1>المتحدة للثلج</h1></div>
       <div class="top-actions">
         <button type="button" class="install-btn secondary">📲 تثبيت التطبيق</button>
         <button type="button" id="change-password-btn" class="secondary">تغيير كلمة المرور</button>
@@ -62,7 +56,7 @@
         </button>
         <div>
           <h2>سجّل بالصوت</h2>
-          <p id="voice-status" class="hint">اضغط المايك وقول مثلاً: «العميل أحمد محمد دفع ألف وخمسمية كاش»</p>
+          <p id="voice-status" class="hint">اضغط المايك وقول مثلاً: «أحمد محمد دفعلي ألف وخمسمية كاش» أو «دفعت لمحمود ميتين كاش»</p>
         </div>
       </div>
 
@@ -73,7 +67,13 @@
 
       <form id="voice-confirm" class="voice-confirm hidden" novalidate>
         <p id="voice-warning" class="warning hidden"></p>
-        <label>اسم العميل
+        <label>النوع
+          <select id="v-direction">
+            <option value="in">داخل (استلمت)</option>
+            <option value="out">خارج (دفعت)</option>
+          </select>
+        </label>
+        <label>الاسم
           <input type="text" id="v-client" autocomplete="off">
           <small id="v-client-state" class="hint"></small>
         </label>
@@ -103,13 +103,19 @@
     <section class="card">
       <h2>إضافة معاملة جديدة</h2>
       <form id="tx-form">
-        <label class="wide">اسم العميل
+        <fieldset class="seg wide">
+          <legend class="sr-only">نوع المعاملة</legend>
+          <label><input type="radio" name="direction" value="in" checked><span>داخل (استلمت)</span></label>
+          <label><input type="radio" name="direction" value="out"><span>خارج (دفعت)</span></label>
+        </fieldset>
+
+        <label class="wide"><span id="client-label">استلمت من مين؟</span>
           <div class="combo">
-            <input type="text" id="client" placeholder="ابحث أو اكتب اسم العميل" autocomplete="off" required
+            <input type="text" id="client" placeholder="ابحث أو اكتب الاسم" autocomplete="off" required
                    role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="client-list">
             <ul id="client-list" class="combo-list hidden" role="listbox"></ul>
           </div>
-          <small class="hint">اختر من القائمة، أو اكتب اسم عميل جديد وهيتحفظ تلقائياً.</small>
+          <small class="hint">اختر من القائمة، أو اكتب اسم جديد وهيتحفظ تلقائياً.</small>
         </label>
 
         <label>المبلغ (جنيه)
@@ -140,12 +146,23 @@
     <section class="card">
       <div class="table-head">
         <h2>المعاملات</h2>
-        <strong>الإجمالي: <span id="total">0</span> جنيه</strong>
+        <div class="totals">
+          <strong class="in">داخل: <span id="total-in">0</span></strong>
+          <strong class="out">خارج: <span id="total-out">0</span></strong>
+          <strong class="net">الصافي: <span id="total-net">0</span> جنيه</strong>
+        </div>
       </div>
 
       <div class="filters">
         <label class="f-search">بحث
-          <input type="search" id="f-search" placeholder="اسم العميل أو ملاحظة أو مبلغ..." autocomplete="off">
+          <input type="search" id="f-search" placeholder="اسم أو ملاحظة أو مبلغ..." autocomplete="off">
+        </label>
+        <label>النوع
+          <select id="f-direction">
+            <option value="">الكل</option>
+            <option value="in">داخل</option>
+            <option value="out">خارج</option>
+          </select>
         </label>
         <label>طريقة الدفع
           <select id="f-method">
@@ -177,7 +194,8 @@
           <thead>
             <tr>
               <th>التاريخ</th>
-              <th>اسم العميل</th>
+              <th>الاسم</th>
+              <th>النوع</th>
               <th>طريقة الدفع</th>
               <th>المبلغ</th>
               <th>الدليل</th>
