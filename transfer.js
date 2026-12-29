@@ -129,8 +129,8 @@ function parseAmount(value) {
 
 function parseDirection(value) {
   const s = nameKey(value);
-  if (/^(داخل|دخل|وارد|in)$/.test(s)) return "in";
-  if (/^(خارج|خرج|صادر|مصروف|out)$/.test(s)) return "out";
+  if (/^(داخل|دخل|وارد|ايراد|ايرادات|in|income|deposit|credit)$/.test(s)) return "in";
+  if (/^(خارج|خرج|صادر|مصروف|مصروفات|مصاريف|out|expense|expenses|debit|withdrawal)$/.test(s)) return "out";
   return null;
 }
 
@@ -145,11 +145,48 @@ function parseMethod(value) {
 const keyOf = (direction, method, name, amount, when) =>
   [direction, method, nameKey(name), Math.round(amount * 100), when].join("|");
 
-// table = صفوف الملف (أول صف عناوين). existing = المعاملات الموجودة
+// أسماء الأعمدة المقبولة (بتاعتنا، وبتاعة برامج المصاريف التانية). الترتيب = الأولوية
+const ALIASES = {
+  date: ["التاريخ", "تاريخ", "تاريخ المعاملة", "date", "transaction date"],
+  name: ["الاسم", "اسم العميل", "العميل", "name", "client name", "client", "customer",
+    "الوصف", "البيان", "التفاصيل", "description", "details"],
+  direction: ["النوع", "نوع المعاملة", "الحركة", "type", "transaction type", "direction"],
+  method: ["طريقة الدفع", "طريقة السداد", "وسيلة الدفع", "payment method", "method"],
+  account: ["الحساب", "المحفظة", "account", "wallet"],
+  amount: ["المبلغ", "القيمة", "amount", "value"],
+  notes: ["ملاحظات", "ملاحظة", "notes", "note", "memo"],
+  category: ["الفئة", "التصنيف", "القسم", "category"],
+  hint: ["تلميح", "hint"],
+  currency: ["العملة", "currency"],
+  counted: ["محسوب", "counted"],
+};
+// حركات بين حساباتك نفسك، مش داخل ولا خارج
+const INTERNAL = /transfer|credit card payment|atm|saved to goal|^تحويل/;
+
+// بندوّر على صف العناوين: بعض البرامج بتكتب ملخص فوق الجدول
+function findHeader(table) {
+  for (let i = 0; i < Math.min(table.length, 40); i++) {
+    const headers = (table[i] || []).map(nameKey);
+    const col = {};
+    for (const [field, names] of Object.entries(ALIASES)) {
+      const found = names.map((n) => headers.indexOf(nameKey(n))).find((at) => at !== -1);
+      col[field] = found ?? -1;
+    }
+    if (col.date !== -1 && col.amount !== -1) return { at: i, col };
+  }
+  return null;
+}
+
+// table = صفوف الملف. existing = المعاملات الموجودة
 export function readRows(table, existing) {
-  const headers = (table[0] || []).map(nameKey);
-  const col = Object.fromEntries(HEADERS.map((h) => [h, headers.indexOf(nameKey(h))]));
-  const missing = HEADERS.slice(0, 5).filter((h) => col[h] === -1);
+  const header = findHeader(table);
+  const col = header?.col;
+  const missing = [
+    (!col || col.date === -1) && "التاريخ",
+    (!col || col.name === -1) && "الاسم",
+    (!col || col.direction === -1) && "النوع",
+    (!col || col.amount === -1) && "المبلغ",
+  ].filter(Boolean);
   if (missing.length) throw new Error("أعمدة ناقصة في الملف: " + missing.join("، ") + ". نزّل النموذج واكتب عليه.");
 
   const byMinute = new Set();
@@ -160,28 +197,43 @@ export function readRows(table, existing) {
     byDay.add(keyOf(dirOf(t), t.method, t.client_name, t.amount, dayOf(at)));
   }
 
-  const good = [], duplicates = [], errors = [];
-  table.slice(1).forEach((cells, i) => {
-    if (cells.every((c) => String(c ?? "").trim() === "")) return;
-    const get = (h) => (col[h] === -1 ? "" : cells[col[h]] ?? "");
-    const when = parseDate(get("التاريخ"));
-    const name = String(get("الاسم")).trim().slice(0, 100);
-    const direction = parseDirection(get("النوع"));
-    const method = parseMethod(get("طريقة الدفع"));
-    const amount = parseAmount(get("المبلغ"));
-    const bad = [!when && "التاريخ", !name && "الاسم", !direction && "النوع", !method && "طريقة الدفع", !amount && "المبلغ"].filter(Boolean);
-    if (bad.length) { errors.push(`صف ${i + 2}: ${bad.join("، ")}`); return; }
+  // لو الأسماء جاية من عمود "الوصف" ما نضيفهاش لقائمة العملاء
+  const nameHeader = nameKey(table[header.at][col.name]);
+  const namesAreDescriptions = ["description", "details", "الوصف", "البيان", "التفاصيل"].some((n) => nameKey(n) === nameHeader);
 
+  const good = [], duplicates = [], errors = [];
+  let skipped = 0, assumedCash = 0;
+  table.slice(header.at + 1).forEach((cells, i) => {
+    if (cells.every((c) => String(c ?? "").trim() === "")) return;
+    const get = (f) => (col[f] === -1 ? "" : String(cells[col[f]] ?? "").trim());
+    const type = nameKey(get("direction"));
+    if (INTERNAL.test(type) || /^(no|لا)$/.test(nameKey(get("counted")))) { skipped++; return; }
+
+    const when = parseDate(col.date === -1 ? "" : cells[col.date]);
+    const name = get("name").slice(0, 100);
+    const direction = parseDirection(type);
+    // لو الملف ما فيهوش عمود طريقة الدفع بناخدها من اسم الحساب، وإلا كاش
+    let method = parseMethod(get(col.method === -1 ? "account" : "method"));
+    const guessed = !method && col.method === -1;
+    if (guessed) method = "cash";
+    const amount = parseAmount(cells[col.amount]);
+    const foreignMoney = get("currency") && !/^(egp|جنيه|ج\.م)$/i.test(get("currency"));
+    const bad = [!when && "التاريخ", !name && "الاسم", !direction && "النوع", !method && "طريقة الدفع",
+      !amount && "المبلغ", foreignMoney && "العملة مش جنيه"].filter(Boolean);
+    if (bad.length) { errors.push(`صف ${header.at + i + 2}: ${bad.join("، ")}`); return; }
+    if (guessed) assumedCash++;
+
+    const notes = [get("notes"), get("category"), get("hint")].filter(Boolean).join(" · ").slice(0, 500);
     const row = {
       created_at: when.date.toISOString(), client_name: name, direction, method, amount,
-      notes: String(get("ملاحظات")).trim().slice(0, 500) || null,
+      notes: notes || null,
     };
     const repeated = when.hasTime
       ? byMinute.has(keyOf(direction, method, name, amount, stamp(when.date)))
       : byDay.has(keyOf(direction, method, name, amount, dayOf(when.date)));
     (repeated ? duplicates : good).push(row);
   });
-  return { good, duplicates, errors };
+  return { good, duplicates, errors, skipped, assumedCash, namesAreDescriptions };
 }
 
 export async function readFile(file, XLSX) {
@@ -287,7 +339,9 @@ export function initTransfer({ getRows, insertRows }) {
     const t = totalsOf([...pending.good]);
     $("i-summary").textContent =
       `جاهز: ${money(pending.good.length)} (داخل ${money(t.in)}، خارج ${money(t.out)}) · ` +
-      `متكرر: ${money(pending.duplicates.length)} · فيه خطأ: ${money(pending.errors.length)}`;
+      `متكرر: ${money(pending.duplicates.length)} · فيه خطأ: ${money(pending.errors.length)}` +
+      (pending.assumedCash ? `\nالملف ما بيقولش طريقة الدفع في ${money(pending.assumedCash)} معاملة، فهتتسجّل كاش.` : "") +
+      (pending.skipped ? `\nاتساب ${money(pending.skipped)} صف (تحويل بين حساباتك أو مش محسوب).` : "");
     $("i-errors").replaceChildren(...pending.errors.slice(0, 10).map((text) => {
       const li = document.createElement("li");
       li.textContent = text;
@@ -305,7 +359,7 @@ export function initTransfer({ getRows, insertRows }) {
     const rows = [...pending.good, ...($("i-include-dup").checked ? pending.duplicates : [])];
     $("i-confirm").disabled = true;
     try {
-      await insertRows(rows);
+      await insertRows(rows, { addClients: !pending.namesAreDescriptions });
       resetImport();
       $("i-done").textContent = `تم استيراد ${money(rows.length)} معاملة.`;
       $("i-done").classList.remove("hidden");

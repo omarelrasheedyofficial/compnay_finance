@@ -581,11 +581,11 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- التصدير والاستيراد ----------
-async function insertRows(rows) {
+async function insertRows(rows, { addClients = true } = {}) {
   // كل الصفوف في طلب واحد: يا كلها تتسجّل يا ولا حاجة
   const { error } = await supabase.from("transactions").insert(rows);
   if (error) throw error;
-  const fresh = [...new Set(rows.map((r) => r.client_name))]
+  const fresh = [...new Set(addClients ? rows.map((r) => r.client_name) : [])]
     .filter((n) => !clientNames.some((c) => norm(c) === norm(n)));
   for (const name of fresh) {
     const { error: cErr } = await supabase.from("clients").insert({ name });
