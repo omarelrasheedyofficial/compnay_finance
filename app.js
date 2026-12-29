@@ -489,7 +489,9 @@ async function loadTransactions() {
   const saved = (clientRows || []).map((c) => c.name).sort((a, b) => a.localeCompare(b, "ar"));
 
   const seen = new Map();
-  [...data.map((t) => t.client_name), ...saved].forEach((n) => {
+  // البيان المستورد ("مصروف سولار (1400)") مش اسم عميل: ما يدخلش القائمة ولا يتبعت للصوت
+  const looksLikeName = (n) => !/[0-9٠-٩()]/.test(n) && String(n).trim().split(/\s+/).length <= 4;
+  [...data.map((t) => t.client_name).filter(looksLikeName), ...saved].forEach((n) => {
     const key = norm(n);
     if (key && !seen.has(key)) seen.set(key, n);
   });

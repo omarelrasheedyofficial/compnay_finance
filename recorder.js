@@ -1,5 +1,5 @@
 // تسجيل صوت قصير بيقف لوحده بعد السكوت. بيشتغل في Safari وChrome وجوه الأبلكيشن المثبّت.
-const SILENCE_MS = 1300;  // سكوت بعد الكلام → وقف
+const SILENCE_MS = 2000;  // سكوت بعد الكلام → وقف
 const NO_SPEECH_MS = 8000; // مفيش كلام خالص → وقف
 const MAX_MS = 20000;
 
@@ -47,6 +47,7 @@ export async function startRecording() {
   const samples = new Float32Array(1024);
   const started = Date.now();
   let lastSound = 0;
+  let peak = 0;
 
   recorder.start();
   timer = setInterval(() => {
@@ -54,7 +55,9 @@ export async function startRecording() {
     if (analyser) {
       analyser.getFloatTimeDomainData(samples);
       const level = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
-      if (level > 0.02) lastSound = now;
+      // الحد بيتظبط على علو صوت المايك نفسه، عشان المايك الواطي ما يتقطعش
+      peak = Math.max(peak, level);
+      if (level > Math.max(0.008, peak * 0.15)) lastSound = now;
     }
     if (now - started > MAX_MS
       || (lastSound && now - lastSound > SILENCE_MS)
