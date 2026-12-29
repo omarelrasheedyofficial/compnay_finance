@@ -325,6 +325,51 @@ async function sendAudio(blob, engine = "") {
   return (await res.json()).text;
 }
 
+// تعرّف الصوت بتاع المتصفح (Chrome وSafari على الآيفون): أدق في المصري وما بيستهلكش من Cloudflare.
+// جوه الأبلكيشن المثبّت ما بيشتغلش كويس، فهناك (أو لو طلع خطأ) بنسجّل ونبعت للسيرفر
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let browserSpeech = !!Recognition
+  && !matchMedia("(display-mode: standalone)").matches && !navigator.standalone;
+
+function recognize() {
+  return new Promise((resolve, reject) => {
+    const engine = new Recognition();
+    engine.lang = "ar-EG";
+    engine.interimResults = true;
+    let heard = "";
+    let failure = null;
+    const timer = setTimeout(() => engine.stop(), 20000);
+    engine.onresult = (e) => {
+      heard = [...e.results].map((r) => r[0].transcript).join(" ").trim();
+      $("voice-text").value = heard;
+    };
+    engine.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") failure = e.error; };
+    engine.onend = () => {
+      clearTimeout(timer);
+      recording = null;
+      if (failure) reject(Object.assign(new Error(failure), { name: failure === "not-allowed" ? "NotAllowedError" : "Speech" }));
+      else resolve(heard);
+    };
+    engine.start();
+    recording = { stop: () => engine.stop() };
+    setListening(true);
+    voiceStatus("بسمعك... اتكلم، واضغط المايك لما تخلص");
+  });
+}
+
+async function recordAndTranscribe() {
+  recording = await startRecording();
+  setListening(true);
+  voiceStatus("بسمعك... اتكلم، واضغط المايك لما تخلص");
+  const blob = await recording.done;
+  recording = null;
+  setListening(false);
+
+  $("mic-btn").disabled = true;
+  voiceStatus("بحوّل الصوت لكلام...");
+  return transcribeBest(blob);
+}
+
 async function listen() {
   busy = true;
   closeConfirm();
@@ -332,16 +377,22 @@ async function listen() {
   $("voice-done").classList.add("hidden");
   try {
     voiceStatus("لحظة...");
-    recording = await startRecording();
-    setListening(true);
-    voiceStatus("بسمعك... اتكلم، واضغط المايك لما تخلص");
-    const blob = await recording.done;
-    recording = null;
+    let text;
+    if (browserSpeech) {
+      try { text = await recognize(); }
+      catch (err) {
+        if (err.name === "NotAllowedError") throw err;
+        // الخدمة مش متاحة هنا (نت أو متصفح): نرجع للتسجيل والسيرفر
+        console.warn(err);
+        browserSpeech = false;
+        setListening(false);
+        voiceStatus("اتكلم تاني من فضلك...");
+        text = await recordAndTranscribe();
+      }
+    } else {
+      text = await recordAndTranscribe();
+    }
     setListening(false);
-
-    $("mic-btn").disabled = true;
-    voiceStatus("بحوّل الصوت لكلام...");
-    const text = await transcribeBest(blob);
     if (!text) { voiceStatus("ما سمعتش حاجة، جرّب تاني."); return; }
     $("voice-text").value = text;
     understand(text);
@@ -358,7 +409,7 @@ async function listen() {
   }
 }
 
-if (canRecord()) {
+if (browserSpeech || canRecord()) {
   $("mic-btn").addEventListener("click", () => {
     if (recording) recording.stop();
     else if (!busy) listen();

@@ -161,6 +161,16 @@ function findClient(words, tokens, clientNames, out) {
   return name.join(" ");
 }
 
+// جملة بتبدأ ببند مصروف ("مصروف المصنع 5500"): دي خارج، والبيان كله هو الاسم، زي الدفتر
+const SPEND_START = /^(مصروف|مصاريف|صرف|مرتب|سلفه|ثمن|تمن|ايجار|فاتوره|سولار|بنزين|جاز|غاز|كهربا|كهرباء|اسمنت|صيانه|تصليح|نقل)$/;
+const NOT_PART_OF_NAME = /^(جنيه|مبلغ|بمبلغ|ب|و|عن|طريق|بطريقه|على|كاش|نقدي|نقدا|انست.*|باي|بي|پاي|فودا.*|فون)$/;
+
+function spendName(words, tokens) {
+  // "على" بتتوحّد مع "علي"، فبنقارن الأصل
+  return words.filter((w, i) => i === 0 || w === "علي"
+    || (numberToken(tokens[i]) === null && !NOT_PART_OF_NAME.test(tokens[i]))).join(" ");
+}
+
 export function parseSentence(input, clientNames = []) {
   const clean = String(input ?? "")
     .replace(/(\d)[,٬](?=\d{3})/g, "$1") // 1,500 → 1500
@@ -177,11 +187,14 @@ export function parseSentence(input, clientNames = []) {
   const incoming = INCOMING.test(text);
   // "دفعت محمد..." في أول الجملة يعني أنا اللي دفعت. "سارة دفعت" يعني هي اللي دفعت
   const paidFirst = /^((انا|النهارده|امبارح) )*و?دفعت(?! ليا?( |$))( |$)/.test(text);
-  const outgoing = paidFirst || OUTGOING.test(text) || tokens.some((t) => OUT_VERB.test(t));
+  const spend = SPEND_START.test(tokens[0] || "") && !incoming;
+  const outgoing = spend || paidFirst || OUTGOING.test(text) || tokens.some((t) => OUT_VERB.test(t));
   const direction = outgoing && !incoming ? "out" : "in";
 
-  const rest = splitNote(words, tokens);
-  const client = findClient(rest.words, rest.tokens, clientNames, direction === "out");
+  const rest = spend ? { note: "" } : splitNote(words, tokens);
+  const client = spend
+    ? spendName(words, tokens)
+    : findClient(rest.words, rest.tokens, clientNames, direction === "out");
 
   return {
     // مفيش اسم شخص ("دفعت 150 بنزين")؟ البيان نفسه هو الاسم
