@@ -17,7 +17,7 @@ const latinAmount = (s) => String(s ?? "")
 
 // بيحوّل رد الموديل لصفوف جاهزة للمراجعة. أي حاجة الموديل ما عرفهاش بتتعلّم "راجعها"
 export function toDrafts(rows) {
-  return (Array.isArray(rows) ? rows : []).slice(0, 100).map((r) => {
+  return (Array.isArray(rows) ? rows : []).slice(0, 200).map((r) => {
     const when = parseDate(r?.date ?? "");
     const d = when?.date;
     const amount = Number(latinAmount(r?.amount));
@@ -29,6 +29,8 @@ export function toDrafts(rows) {
       amount: amount > 0 ? amount : "",
       notes: String(r?.notes ?? "").trim().slice(0, 500),
       guessed: {
+        name: !String(r?.name ?? "").trim(),
+        amount: !(amount > 0),
         date: !d,
         direction: !["in", "out"].includes(r?.direction),
         method: !["cash", "instapay", "vodafone"].includes(r?.method),
@@ -123,7 +125,7 @@ export function initImageImport({ supabase, compressImage, getNames, insertRows 
         method: "POST",
         headers: { authorization: `Bearer ${session?.access_token}` },
         body,
-        signal: AbortSignal.timeout?.(90000),
+        signal: AbortSignal.timeout?.(180000),
       });
       const answer = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(`${res.status} ${answer.error || ""} ${answer.detail || ""}`.trim());

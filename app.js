@@ -170,23 +170,27 @@ $("logout-btn").addEventListener("click", async () => {
 });
 
 // ---------- حفظ معاملة (من الفورم أو من الصوت) ----------
-async function saveTransaction({ typed, amount, direction, method, file, notes }) {
-  let evidencePath = null;
-  if (file) {
-    const compressed = await compressImage(file);
-    evidencePath = `${crypto.randomUUID()}.jpg`;
-    const { error: upErr } = await supabase.storage
-      .from("evidence")
-      .upload(evidencePath, compressed, { contentType: "image/jpeg" });
-    if (upErr) throw upErr;
-  }
+async function uploadEvidence(file) {
+  const compressed = await compressImage(file);
+  const path = `${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage
+    .from("evidence")
+    .upload(path, compressed, { contentType: "image/jpeg" });
+  if (error) throw error;
+  return path;
+}
 
-  // عميل جديد؟ نسجّله في جدول العملاء (لو موجود قبل كده نتجاهل التكرار)
+// عميل جديد؟ نسجّله في جدول العملاء (لو موجود قبل كده نتجاهل التكرار)
+async function rememberClient(name) {
+  if (clientNames.some((n) => norm(n) === norm(name))) return;
+  const { error } = await supabase.from("clients").insert({ name });
+  if (error && error.code !== "23505") console.warn("تعذّر حفظ العميل في جدول العملاء:", error);
+}
+
+async function saveTransaction({ typed, amount, direction, method, file, notes }) {
+  const evidencePath = file ? await uploadEvidence(file) : null;
   const name = resolveClientName(typed);
-  if (!clientNames.some((n) => norm(n) === norm(name))) {
-    const { error: cErr } = await supabase.from("clients").insert({ name });
-    if (cErr && cErr.code !== "23505") console.warn("تعذّر حفظ العميل في جدول العملاء:", cErr);
-  }
+  await rememberClient(name);
 
   const { error } = await supabase.from("transactions").insert({
     client_name: name,
@@ -203,13 +207,6 @@ async function saveTransaction({ typed, amount, direction, method, file, notes }
 }
 
 // ---------- الفورم ----------
-$("method").addEventListener("change", () => {
-  const needsProof = $("method").value !== "cash";
-  $("evidence-box").classList.toggle("hidden", !needsProof);
-  $("evidence").required = needsProof;
-  if (!needsProof) $("evidence").value = "";
-});
-
 $("tx-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const msg = $("form-msg");
@@ -236,11 +233,10 @@ $("tx-form").addEventListener("submit", async (e) => {
       amount,
       direction: formDirection(),
       method,
-      file: method === "cash" ? null : $("evidence").files[0],
+      file: $("evidence").files[0],
       notes: $("notes").value.trim() || null,
     });
     e.target.reset();
-    $("method").dispatchEvent(new Event("change"));
     updateNameLabel();
   } catch (err) {
     console.error(err);
@@ -265,7 +261,6 @@ function updateConfirmState() {
   const typed = $("v-client").value.trim();
   const known = clientNames.some((n) => norm(n) === norm(typed));
   $("v-client-state").textContent = !typed ? "" : known ? "اسم مسجّل" : "اسم جديد، هيتضاف";
-  $("v-evidence-box").classList.toggle("hidden", !["instapay", "vodafone"].includes($("v-method").value));
 }
 
 // يفهم الجملة ويعرضها للمراجعة قبل الحفظ
@@ -384,8 +379,7 @@ $("voice-confirm").addEventListener("submit", async (e) => {
 
   $("v-save").disabled = true;
   try {
-    // الصورة هنا اختيارية، حتى مع إنستا باي وفودافون كاش
-    const file = method === "cash" ? null : $("v-evidence").files[0];
+    const file = $("v-evidence").files[0];
     const name = await saveTransaction({ typed, amount, direction, method, file, notes: null });
     closeConfirm();
     $("voice-text").value = "";
@@ -537,11 +531,18 @@ function renderTable() {
     cell(t.notes || "");
 
     const act = cell("");
+    const box = document.createElement("div");
+    box.className = "row-actions";
+    act.append(box);
+    const edit = document.createElement("button");
+    edit.className = "edit"; edit.title = "تعديل"; edit.setAttribute("aria-label", "تعديل");
+    edit.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg>';
+    edit.onclick = () => openEdit(t);
     const del = document.createElement("button");
     del.className = "danger"; del.title = "حذف"; del.setAttribute("aria-label", "حذف");
     del.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>';
     del.onclick = () => deleteTransaction(t);
-    act.append(del);
+    box.append(edit, del);
 
     const labels = ["التاريخ", "الاسم", "النوع", "طريقة الدفع", "المبلغ", "الدليل", "ملاحظات", ""];
     [...tr.children].forEach((td, i) => { td.dataset.label = labels[i]; });
@@ -565,6 +566,83 @@ async function deleteTransaction(t) {
   if (error) alert("تعذّر الحذف");
   loadTransactions();
 }
+
+// ---------- تعديل معاملة ----------
+let editing = null;
+const localInput = (iso) => {
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
+function openEdit(t) {
+  editing = t;
+  $("edit-form").reset();
+  $("e-direction").value = dirOf(t);
+  $("e-client").value = t.client_name;
+  $("e-amount").value = String(Number(t.amount));
+  $("e-method").value = t.method;
+  $("e-date").value = localInput(t.created_at);
+  $("e-notes").value = t.notes || "";
+  $("e-evidence-label").textContent = t.evidence_path ? "غيّر صورة الدليل (اختياري)" : "صورة الدليل (اختياري)";
+  $("e-remove-box").classList.toggle("hidden", !t.evidence_path);
+  $("e-msg").textContent = "";
+  $("edit-dialog").showModal();
+}
+
+$("e-cancel").addEventListener("click", () => $("edit-dialog").close());
+$("e-amount").addEventListener("input", (e) => {
+  const cleaned = cleanAmount(e.target.value);
+  if (cleaned !== e.target.value) e.target.value = cleaned;
+});
+
+$("edit-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const t = editing;
+  const msg = $("e-msg");
+  const typed = $("e-client").value.trim();
+  const amount = Number(cleanAmount($("e-amount").value));
+  const date = $("e-date").value;
+  msg.textContent = "";
+  if (!typed) { msg.textContent = "اكتب الاسم"; return; }
+  if (!Number.isFinite(amount) || amount <= 0) { msg.textContent = "اكتب مبلغ صحيح أكبر من صفر"; return; }
+  if (!date) { msg.textContent = "اختر التاريخ والوقت"; return; }
+
+  $("e-save").disabled = true;
+  let uploaded = null;
+  try {
+    const changes = {
+      direction: $("e-direction").value,
+      client_name: typed === t.client_name ? typed : resolveClientName(typed),
+      amount,
+      method: $("e-method").value,
+      notes: $("e-notes").value.trim() || null,
+    };
+    // ما نلمسش التاريخ لو ما اتغيّرش، عشان الثواني ما تضيعش
+    if (date !== localInput(t.created_at)) changes.created_at = new Date(date).toISOString();
+
+    const file = $("e-evidence").files[0];
+    if (file) changes.evidence_path = uploaded = await uploadEvidence(file);
+    else if ($("e-remove").checked) changes.evidence_path = null;
+
+    // select بيرجّع الصف المتعدّل: لو رجع فاضي يبقى مفيش صلاحية تعديل
+    const { data, error } = await supabase.from("transactions").update(changes).eq("id", t.id).select("id");
+    if (error) throw error;
+    if (!data.length) throw new Error("permission denied");
+
+    if (changes.client_name !== t.client_name) await rememberClient(changes.client_name);
+    if ("evidence_path" in changes && t.evidence_path) await supabase.storage.from("evidence").remove([t.evidence_path]);
+    $("edit-dialog").close();
+    await loadTransactions();
+  } catch (err) {
+    console.error(err);
+    if (uploaded) await supabase.storage.from("evidence").remove([uploaded]);
+    msg.textContent = /permission denied/i.test(err?.message || "")
+      ? "التعديل لسه مش مفعّل في قاعدة البيانات (شغّل ملف supabase-edit.sql)."
+      : "التعديل ما اتحفظش: " + (err?.message || "غير معروف");
+  } finally {
+    $("e-save").disabled = false;
+  }
+});
 
 // ---------- التبويبات ----------
 const tabs = [...document.querySelectorAll(".tabs button")];

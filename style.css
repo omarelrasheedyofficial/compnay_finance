@@ -229,6 +229,9 @@ td.amount { font-weight: 800; }
 td.amount.in { color: var(--green); }
 td.amount.out { color: var(--red); }
 
+.row-actions { display: flex; gap: 6px; }
+.row-actions button.edit { min-height: 38px; min-width: 38px; padding: 8px; border-radius: 11px; background: #e6edfd; color: var(--primary-dark); box-shadow: none; }
+
 /* ===== التصدير والاستيراد ===== */
 .export-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
 .export-filters label { min-width: 0; }
@@ -278,13 +281,15 @@ dialog button { width: 100%; }
 #print-area { display: none; }
 @media print {
   @page { margin: 12mm; }
+  /* من غير ده صفوف الجدول بتتطبع فاضية: الأنيميشن بتبدأ من شفافية صفر */
+  *, *::before, *::after { animation: none !important; transition: none !important; }
   body { background: #fff !important; }
   body > *:not(#print-area) { display: none !important; }
   #print-area { display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* ======== الموبايل ======== */
-@media (max-width: 700px) {
+@media screen and (max-width: 700px) {
   main { padding: 10px; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
   .card { padding: 16px; border-radius: 18px; }
   .topbar { padding: 12px 14px; }
