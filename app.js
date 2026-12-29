@@ -336,16 +336,24 @@ function recognize() {
     const engine = new Recognition();
     engine.lang = "ar-EG";
     engine.interimResults = true;
+    engine.continuous = true; // المتصفح لوحده بيقفل مع أقل سكتة، فإحنا اللي بنقرر
     let heard = "";
     let failure = null;
-    const timer = setTimeout(() => engine.stop(), 20000);
+    const timer = setTimeout(() => engine.stop(), 30000);
+    // بيقفل بعد ثانيتين سكوت، أو 8 ثواني لو ما اتقالش حاجة خالص
+    let quiet = setTimeout(() => engine.stop(), 8000);
     engine.onresult = (e) => {
-      heard = [...e.results].map((r) => r[0].transcript).join(" ").trim();
+      clearTimeout(quiet);
+      quiet = setTimeout(() => engine.stop(), 2000);
+      // أندرويد ساعات بيرجّع كل نتيجة شاملة اللي قبلها، فما نكررش الكلام
+      heard = [...e.results].map((r) => r[0].transcript.trim())
+        .reduce((all, part) => (part.startsWith(all) ? part : `${all} ${part}`), "").trim();
       $("voice-text").value = heard;
     };
     engine.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") failure = e.error; };
     engine.onend = () => {
       clearTimeout(timer);
+      clearTimeout(quiet);
       recording = null;
       if (failure) reject(Object.assign(new Error(failure), { name: failure === "not-allowed" ? "NotAllowedError" : "Speech" }));
       else resolve(heard);
