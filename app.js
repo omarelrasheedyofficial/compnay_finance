@@ -749,7 +749,11 @@ async function insertRows(rows, { addClients = true } = {}) {
   }
   await loadTransactions();
 }
-initTransfer({ getRows: () => allTx, insertRows });
+initTransfer({
+  getRows: () => allTx,
+  insertRows,
+  getToken: async () => (await supabase.auth.getSession()).data.session?.access_token,
+});
 initImageImport({ supabase, compressImage, getNames: () => clientNames, insertRows });
 
 refreshView();

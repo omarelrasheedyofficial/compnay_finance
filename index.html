@@ -286,9 +286,16 @@
 
       <form id="mail-form" class="mail-box" novalidate>
         <h3>ابعت الكشف بالإيميل</h3>
-        <p class="hint">بنفس النوع والفترة اللي فوق.</p>
+        <p class="hint">بنفس الفترة اللي فوق (لو سيبتها فاضية هيبعت كله).</p>
         <label>إيميل المستلم
           <input type="email" id="m-to" dir="ltr" autocomplete="email" placeholder="name@example.com">
+        </label>
+        <label>المعاملات
+          <select id="m-direction">
+            <option value="">داخل وخارج</option>
+            <option value="in">داخل بس</option>
+            <option value="out">خارج بس</option>
+          </select>
         </label>
         <label>شكل الملف
           <select id="m-kind">
@@ -296,8 +303,10 @@
             <option value="pdf">PDF</option>
           </select>
         </label>
-        <button type="submit" id="m-prepare">جهّز الملف</button>
+        <button type="button" id="m-send">ابعت دلوقتي</button>
+        <button type="submit" id="m-prepare" class="secondary">جهّز الملف وابعته بنفسك</button>
         <p id="m-msg" class="error" role="status"></p>
+        <p id="m-sent" class="success hidden" role="status"></p>
         <div id="m-ready" class="hidden">
           <p id="m-note" class="warning"></p>
           <div class="confirm-actions">

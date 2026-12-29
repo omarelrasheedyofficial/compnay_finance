@@ -9,3 +9,4 @@ node_modules
 wrangler.jsonc
 worker.js
 *.sql
+*.gs

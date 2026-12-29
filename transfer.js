@@ -277,12 +277,12 @@ async function deliver(data, name, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
-export function initTransfer({ getRows, insertRows }) {
+export function initTransfer({ getRows, insertRows, getToken }) {
   const $ = (id) => document.getElementById(id);
   let pending = null;
 
-  const chosen = () => {
-    const filters = { direction: $("x-direction").value, from: $("x-from").value, to: $("x-to").value };
+  const chosen = (direction = $("x-direction").value) => {
+    const filters = { direction, from: $("x-from").value, to: $("x-to").value };
     const period = [
       filters.direction && `(${DIRECTIONS[filters.direction]})`,
       filters.from && `من ${filters.from}`,
@@ -314,18 +314,60 @@ export function initTransfer({ getRows, insertRows }) {
   onExport("x-pdf", printPdf);
 
   // ---------- الإرسال بالإيميل ----------
-  const hideReady = () => $("m-ready").classList.add("hidden");
-  ["m-to", "m-kind", "x-direction", "x-from", "x-to"].forEach((id) => $(id).addEventListener("input", hideReady));
+  const hideReady = () => {
+    $("m-ready").classList.add("hidden");
+    $("m-sent").classList.add("hidden");
+  };
+  ["m-to", "m-kind", "m-direction", "x-from", "x-to"].forEach((id) => $(id).addEventListener("input", hideReady));
+
+  // الإيميل والاختيار من خانة الإرسال. بيرجّع null لو فيه حاجة ناقصة
+  const mailRequest = () => {
+    const to = $("m-to").value.trim();
+    const { rows, period } = chosen($("m-direction").value);
+    $("m-msg").textContent = "";
+    hideReady();
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) { $("m-msg").textContent = "اكتب إيميل صحيح."; return null; }
+    if (!rows.length) { $("m-msg").textContent = "مفيش معاملات في الاختيار ده."; return null; }
+    return { to, rows, period };
+  };
+
+  $("m-send").addEventListener("click", async () => {
+    const request = mailRequest();
+    if (!request) return;
+    const msg = $("m-msg");
+    if ($("m-kind").value !== "excel") { msg.textContent = "الإرسال المباشر بيبعت Excel بس. للـPDF دوس «جهّز الملف»."; return; }
+    const { to, rows, period } = request;
+    if (!confirm(`هتبعت ${money(rows.length)} معاملة إلى ${to}؟`)) return;
+
+    $("m-send").disabled = true;
+    try {
+      const body = new FormData();
+      body.append("to", to);
+      body.append("period", period);
+      body.append("file", new Blob([await excelBytes(rows)]), "report.xlsx");
+      const res = await fetch("/api/send-email", {
+        method: "POST",
+        headers: { authorization: `Bearer ${await getToken()}` },
+        body,
+      });
+      if (res.status === 503) { msg.textContent = "الإرسال المباشر لسه محتاج تفعيل (مرة واحدة بس)."; return; }
+      if (!res.ok) throw new Error(`send ${res.status}`);
+      $("m-sent").textContent = `اتبعت إلى ${to}.`;
+      $("m-sent").classList.remove("hidden");
+    } catch (err) {
+      console.error(err);
+      msg.textContent = "الإيميل ما اتبعتش. جرّب تاني، أو دوس «جهّز الملف».";
+    } finally {
+      $("m-send").disabled = false;
+    }
+  });
 
   $("mail-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const request = mailRequest();
+    if (!request) return;
     const msg = $("m-msg");
-    const to = $("m-to").value.trim();
-    const { rows, period } = chosen();
-    msg.textContent = "";
-    hideReady();
-    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) { msg.textContent = "اكتب إيميل صحيح."; return; }
-    if (!rows.length) { msg.textContent = "مفيش معاملات في الاختيار ده."; return; }
+    const { to, rows, period } = request;
 
     $("m-prepare").disabled = true;
     try {

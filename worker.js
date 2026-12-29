@@ -152,11 +152,51 @@ notes: كلام إضافي مكتوب فعلا في الصورة عن المعا
   return json({ error: "ai_failed", detail: String(failure?.message || failure).slice(0, 200) }, 502);
 }
 
+// ---------- إرسال الكشف بالإيميل ----------
+// الإرسال نفسه بيعمله سكريبت في Gmail صاحب الشركة (mail/apps-script.gs).
+// MAIL_URL و MAIL_KEY متحطين Secrets في Cloudflare، مش في الكود
+async function sendEmail(request, env) {
+  if (request.method !== "POST") return json({ error: "method" }, 405);
+  if (Number(request.headers.get("content-length") || 0) > MAX_BYTES) return json({ error: "too_large" }, 413);
+  if (!(await isSignedIn(request, env))) return json({ error: "unauthorized" }, 401);
+  if (!env.MAIL_URL || !env.MAIL_KEY) return json({ error: "not_configured" }, 503);
+
+  const form = await request.formData();
+  const to = String(form.get("to") || "").trim();
+  const file = form.get("file");
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to) || to.length > 200) return json({ error: "bad_email" }, 400);
+  if (!file || typeof file === "string" || !file.size) return json({ error: "no_file" }, 400);
+  if (file.size > MAX_BYTES) return json({ error: "too_large" }, 413);
+
+  const period = String(form.get("period") || "").replace(/[\r\n]+/g, " ").slice(0, 100);
+  const day = new Date().toISOString().slice(0, 10);
+  try {
+    const res = await fetch(env.MAIL_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        key: env.MAIL_KEY,
+        to,
+        subject: `المتحدة للثلج - كشف المعاملات ${period}`.trim(),
+        fileName: `المتحدة-للثلج-${day}.xlsx`,
+        data: toBase64(await file.arrayBuffer()),
+      }),
+    });
+    const answer = await res.json();
+    if (!answer.ok) throw new Error(answer.error || "rejected");
+    return json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    return json({ error: "send_failed" }, 502);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/transcribe") return transcribe(request, env);
     if (pathname === "/api/extract") return extract(request, env);
+    if (pathname === "/api/send-email") return sendEmail(request, env);
     return env.ASSETS.fetch(request);
   },
 };
