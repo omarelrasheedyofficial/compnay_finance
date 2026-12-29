@@ -293,10 +293,26 @@ function setListening(on) {
   $("mic-btn").setAttribute("aria-pressed", String(on));
 }
 
-async function sendAudio(blob) {
+// كام معلومة الجملة دي طلّعتها؟ (الاسم، المبلغ، طريقة الدفع)
+function filled(text) {
+  if (!text) return 0;
+  const r = parseSentence(text, clientNames);
+  return [r.client, r.amount, r.method].filter(Boolean).length;
+}
+
+async function transcribeBest(blob) {
+  const first = await sendAudio(blob);
+  if (filled(first) === 3) return first;
+  voiceStatus("بسمعها تاني بموديل تاني...");
+  const second = await sendAudio(blob, "nova").catch((err) => { console.warn(err); return ""; });
+  return filled(second) > filled(first) ? second : first || second;
+}
+
+async function sendAudio(blob, engine = "") {
   const { data: { session } } = await supabase.auth.getSession();
   const body = new FormData();
   body.append("audio", blob, "voice");
+  body.append("engine", engine);
   body.append("names", clientNames.slice(0, 40).join("، "));
   const res = await fetch("/api/transcribe", {
     method: "POST",
@@ -324,7 +340,11 @@ async function listen() {
 
     $("mic-btn").disabled = true;
     voiceStatus("بحوّل الصوت لكلام...");
-    const text = await sendAudio(blob);
+    // عشان المستخدم يسمع اللي اتسجّل: لو الصوت نفسه مش واضح يبقى المشكلة في المايك
+    URL.revokeObjectURL($("voice-play").src);
+    $("voice-play").src = URL.createObjectURL(blob);
+    $("voice-play").classList.remove("hidden");
+    const text = await transcribeBest(blob);
     if (!text) { voiceStatus("ما سمعتش حاجة، جرّب تاني."); return; }
     $("voice-text").value = text;
     understand(text);

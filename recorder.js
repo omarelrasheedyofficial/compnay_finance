@@ -15,7 +15,8 @@ export async function startRecording() {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      // فلاتر المتصفح ساعات بتشوّه الكلام وبتغلّط القراءة، فبنسيب بس ظبط العلو
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
     });
   } catch (err) {
     context?.close();

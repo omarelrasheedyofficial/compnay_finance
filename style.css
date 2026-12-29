@@ -176,6 +176,7 @@ button.mic { width: 66px; height: 66px; flex-shrink: 0; padding: 0; font-size: 1
 button.mic.listening { background: linear-gradient(135deg, #ff6b6b, var(--red)); animation: pulse 1.2s ease-out infinite; }
 @keyframes pulse { from { box-shadow: 0 0 0 0 rgba(209, 59, 74, .5); } to { box-shadow: 0 0 0 20px rgba(209, 59, 74, 0); } }
 form.voice-row { display: flex; gap: 8px; }
+.voice-play { width: 100%; margin-top: 10px; height: 40px; }
 .voice-row input { flex: 1; min-width: 0; }
 form.voice-confirm { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: start; margin-top: 14px; padding: 16px; background: #f1f6ff; border: 1px solid #cfdcf7; border-radius: 16px; animation: pop .35s var(--ease) backwards; }
 .voice-confirm > p, .confirm-actions { grid-column: 1 / -1; }

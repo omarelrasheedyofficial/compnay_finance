@@ -37,16 +37,31 @@ async function transcribe(request, env) {
   if (audio.size > MAX_BYTES) return json({ error: "too_large" }, 413);
 
   // أسماء العملاء بتساعد الموديل يكتبها صح
-  const names = String(form.get("names") || "").slice(0, 600);
+  const names = String(form.get("names") || "").slice(0, 400);
+  // المحرك التاني (nova) بيتطلب بس لما الأول ما يطلّعش جملة كاملة، عشان الاستهلاك
+  const second = form.get("engine") === "nova";
   try {
-    const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
-      audio: toBase64(await audio.arrayBuffer()),
-      language: "ar",
-      vad_filter: true,
-      condition_on_previous_text: false,
-      initial_prompt: `تسجيل معاملة مالية بالعربي المصري: العميل دفعلي مبلغ، أو دفعت لحد مبلغ، كاش أو انستا باي أو فودافون كاش. ${names}`,
-    });
-    return json({ text: (result.text || "").trim() });
+    let text;
+    if (second) {
+      const result = await env.AI.run("@cf/deepgram/nova-3", {
+        audio: { body: audio.stream(), contentType: audio.type || "audio/webm" },
+        language: "ar",
+        smart_format: true,
+        numerals: true,
+      });
+      text = result.results?.channels?.[0]?.alternatives?.[0]?.transcript;
+    } else {
+      const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
+        audio: toBase64(await audio.arrayBuffer()),
+        language: "ar",
+        vad_filter: true,
+        condition_on_previous_text: false,
+        // آخر الكلام هو الأهم للموديل، فالجمل المثال بعد الأسماء
+        initial_prompt: `${names}. استلمت مبلغ من العميل عن طريق إنستا باي. دفعت مبلغ كاش. استلمت فودافون كاش.`,
+      });
+      text = result.text;
+    }
+    return json({ text: (text || "").trim() });
   } catch (err) {
     console.error(err);
     return json({ error: "ai_failed" }, 502);
