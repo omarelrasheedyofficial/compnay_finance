@@ -3,6 +3,7 @@ import { parseSentence } from "./parse.js";
 import { initAccount } from "./account.js";
 import { canRecord, startRecording } from "./recorder.js";
 import { initTransfer } from "./transfer.js";
+import { initImageImport } from "./vision.js";
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.APP_CONFIG;
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -126,9 +127,9 @@ clientInput.addEventListener("keydown", (e) => {
 });
 
 // ---------- ضغط الصورة قبل الرفع (هدف ~60 ك.ب) ----------
-async function compressImage(file, maxBytes = 60 * 1024) {
+async function compressImage(file, maxBytes = 60 * 1024, maxSide = 1000) {
   const bitmap = await createImageBitmap(file);
-  let scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
+  let scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   let blob;
   for (let attempt = 0; attempt < 6; attempt++) {
     const canvas = document.createElement("canvas");
@@ -537,7 +538,8 @@ function renderTable() {
 
     const act = cell("");
     const del = document.createElement("button");
-    del.className = "danger"; del.textContent = "حذف";
+    del.className = "danger"; del.title = "حذف"; del.setAttribute("aria-label", "حذف");
+    del.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>';
     del.onclick = () => deleteTransaction(t);
     act.append(del);
 
@@ -579,20 +581,19 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------- التصدير والاستيراد ----------
-initTransfer({
-  getRows: () => allTx,
-  async insertRows(rows) {
-    // كل الصفوف في طلب واحد: يا كلها تتسجّل يا ولا حاجة
-    const { error } = await supabase.from("transactions").insert(rows);
-    if (error) throw error;
-    const fresh = [...new Set(rows.map((r) => r.client_name))]
-      .filter((n) => !clientNames.some((c) => norm(c) === norm(n)));
-    for (const name of fresh) {
-      const { error: cErr } = await supabase.from("clients").insert({ name });
-      if (cErr && cErr.code !== "23505") console.warn("تعذّر حفظ الاسم:", cErr);
-    }
-    await loadTransactions();
-  },
-});
+async function insertRows(rows) {
+  // كل الصفوف في طلب واحد: يا كلها تتسجّل يا ولا حاجة
+  const { error } = await supabase.from("transactions").insert(rows);
+  if (error) throw error;
+  const fresh = [...new Set(rows.map((r) => r.client_name))]
+    .filter((n) => !clientNames.some((c) => norm(c) === norm(n)));
+  for (const name of fresh) {
+    const { error: cErr } = await supabase.from("clients").insert({ name });
+    if (cErr && cErr.code !== "23505") console.warn("تعذّر حفظ الاسم:", cErr);
+  }
+  await loadTransactions();
+}
+initTransfer({ getRows: () => allTx, insertRows });
+initImageImport({ supabase, compressImage, getNames: () => clientNames, insertRows });
 
 refreshView();

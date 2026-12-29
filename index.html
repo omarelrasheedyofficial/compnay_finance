@@ -11,9 +11,30 @@
   <meta name="apple-mobile-web-app-title" content="المتحدة للثلج">
   <link rel="apple-touch-icon" href="icons/ice-apple.png">
   <link rel="icon" type="image/png" href="icons/ice-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 12 4 4-4 4"/><path d="M21 16H7"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M16 8l4 4-4 4M20 12H9"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2Z"/><path d="M16 14.5h.01"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 9v12"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  </svg>
 
   <!-- تسجيل الدخول -->
   <section id="login-view" class="card login hidden">
@@ -38,18 +59,18 @@
     <header class="topbar">
       <div class="brand"><img src="icons/logo.png" alt="" width="52" height="52"><h1>المتحدة للثلج</h1></div>
       <details id="account-menu" class="menu">
-        <summary aria-label="الحساب">⚙️</summary>
+        <summary aria-label="الحساب"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></summary>
         <div class="menu-items">
-          <button type="button" id="change-password-btn" class="secondary">تغيير كلمة المرور</button>
-          <button type="button" id="logout-btn" class="secondary">تسجيل الخروج</button>
+          <button type="button" id="change-password-btn" class="secondary"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg>تغيير كلمة المرور</button>
+          <button type="button" id="logout-btn" class="secondary"><svg class="ic" aria-hidden="true"><use href="#i-logout"/></svg>تسجيل الخروج</button>
         </div>
       </details>
     </header>
 
     <nav class="tabs" role="tablist" aria-label="أقسام التطبيق">
-      <button type="button" role="tab" data-tab="add" aria-selected="true"><span aria-hidden="true">➕</span> تسجيل</button>
-      <button type="button" role="tab" data-tab="list" aria-selected="false"><span aria-hidden="true">📋</span> المعاملات</button>
-      <button type="button" role="tab" data-tab="files" aria-selected="false"><span aria-hidden="true">📁</span> تصدير واستيراد</button>
+      <button type="button" role="tab" data-tab="add" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>تسجيل</span></button>
+      <button type="button" role="tab" data-tab="list" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>المعاملات</span></button>
+      <button type="button" role="tab" data-tab="files" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg><span>تصدير واستيراد</span></button>
     </nav>
 
     <section class="card voice-card" data-panel="add">
@@ -112,8 +133,8 @@
       <form id="tx-form">
         <fieldset class="seg wide">
           <legend class="sr-only">نوع المعاملة</legend>
-          <label><input type="radio" name="direction" value="in" checked><span>داخل (استلمت)</span></label>
-          <label><input type="radio" name="direction" value="out"><span>خارج (دفعت)</span></label>
+          <label><input type="radio" name="direction" value="in" checked><span><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>داخل (استلمت)</span></label>
+          <label><input type="radio" name="direction" value="out"><span><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg>خارج (دفعت)</span></label>
         </fieldset>
 
         <label class="wide"><span id="client-label">استلمت من مين؟</span>
@@ -154,9 +175,9 @@
       <div class="table-head">
         <h2>المعاملات</h2>
         <div class="totals">
-          <strong class="in">داخل: <span id="total-in">0</span></strong>
-          <strong class="out">خارج: <span id="total-out">0</span></strong>
-          <strong class="net">الصافي: <span id="total-net">0</span> جنيه</strong>
+          <strong class="stat in"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg><small>داخل</small><span id="total-in">0</span></strong>
+          <strong class="stat out"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg><small>خارج</small><span id="total-out">0</span></strong>
+          <strong class="stat net"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><small>الصافي (جنيه)</small><span id="total-net">0</span></strong>
         </div>
       </div>
 
@@ -216,6 +237,24 @@
       <p id="empty" class="muted hidden">لا توجد معاملات بعد.</p>
     </section>
 
+    <section class="card hidden photo-card" data-panel="files">
+      <h2>استيراد من صورة</h2>
+      <p class="hint">صوّر كشف مكتوب أو إيصال أو سكرين شوت تحويل، وهنقرا المعاملات منه. راجعها كلها قبل الحفظ، لأن القراءة ممكن تغلط.</p>
+      <label class="shoot"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span>صوّر أو اختار صورة</span>
+        <input type="file" id="p-file" accept="image/*">
+      </label>
+      <p id="p-status" class="p-status" role="status"></p>
+      <div id="p-review" class="hidden">
+        <p class="warning">الخانات الصفرا ما كانتش واضحة في الصورة وحطينا قيمة افتراضية. راجعها.</p>
+        <ul id="p-list" class="drafts"></ul>
+        <div class="confirm-actions">
+          <button type="button" id="p-confirm">حفظ</button>
+          <button type="button" id="p-cancel" class="secondary">إلغاء</button>
+        </div>
+      </div>
+      <p id="p-done" class="success hidden" role="status"></p>
+    </section>
+
     <section class="card hidden" data-panel="files">
       <h2>تصدير البيانات</h2>
       <p class="hint">اختار النوع والفترة (سيبهم فاضيين لو عاوز كل حاجة)، وبعدين شكل الملف.</p>
@@ -235,9 +274,9 @@
         </label>
       </div>
       <div class="export-buttons">
-        <button type="button" id="x-excel" class="file-btn"><b>Excel</b><small>جدول تقدر تعدّل عليه</small></button>
-        <button type="button" id="x-pdf" class="file-btn"><b>PDF</b><small>للطباعة أو الإرسال</small></button>
-        <button type="button" id="x-html" class="file-btn"><b>HTML</b><small>يفتح في أي متصفح</small></button>
+        <button type="button" id="x-excel" class="file-btn"><i class="tile excel"><svg class="ic" aria-hidden="true"><use href="#i-sheet"/></svg></i><b>Excel</b><small>جدول تقدر تعدّل عليه</small></button>
+        <button type="button" id="x-pdf" class="file-btn"><i class="tile pdf"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg></i><b>PDF</b><small>للطباعة أو الإرسال</small></button>
+        <button type="button" id="x-html" class="file-btn"><i class="tile html"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></i><b>HTML</b><small>يفتح في أي متصفح</small></button>
       </div>
       <p id="x-msg" class="error" role="status"></p>
     </section>
@@ -245,7 +284,7 @@
     <section class="card hidden" data-panel="files">
       <h2>استيراد بيانات</h2>
       <p class="hint">من ملف Excel أو CSV. الأعمدة: التاريخ، الاسم، النوع (داخل/خارج)، طريقة الدفع، المبلغ، ملاحظات. هتشوف ملخص قبل ما أي حاجة تتسجّل.</p>
-      <button type="button" id="i-template" class="secondary">⬇ نزّل نموذج فاضي</button>
+      <button type="button" id="i-template" class="secondary"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>نزّل نموذج فاضي</button>
       <label class="drop">اختار الملف
         <input type="file" id="i-file" accept=".xlsx,.xls,.csv">
       </label>
