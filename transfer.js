@@ -1,5 +1,6 @@
 // التصدير (Excel / PDF / HTML) والاستيراد من Excel أو CSV.
 import { normalizeArabic } from "./parse.js";
+import { splitDuplicates } from "./dedupe.js";
 
 // مكتبة SheetJS من موقعها الرسمي بإصدار ثابت، وبتتحمّل وقت الحاجة بس
 const XLSX_URL = "https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs";
@@ -31,7 +32,7 @@ export function selectRows(all, { direction, from, to }) {
 export function totalsOf(rows) {
   const sum = { in: 0, out: 0 };
   for (const t of rows) sum[dirOf(t)] += Math.round(Number(t.amount) * 100); // بالقروش
-  return { in: sum.in / 100, out: sum.out / 100, net: (sum.in - sum.out) / 100 };
+  return { in: sum.in / 100, out: sum.out / 100, total: (sum.in + sum.out) / 100 };
 }
 
 // رقم التاريخ بتاع Excel (بتوقيت الجهاز)
@@ -70,7 +71,7 @@ export function reportBody(rows, period) {
   return `<div class="report">
 <h1>${TITLE}</h1>
 <p class="meta">كشف المعاملات ${escapeHtml(period)} · ${money(rows.length)} معاملة</p>
-<div class="sums"><span class="in">داخل: ${money(t.in)}</span><span class="out">خارج: ${money(t.out)}</span><span>الصافي: ${money(t.net)} جنيه</span></div>
+<div class="sums"><span class="in">داخل: ${money(t.in)}</span><span class="out">خارج: ${money(t.out)}</span><span>الإجمالي: ${money(t.total)} جنيه</span></div>
 <table><thead><tr>${HEADERS.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>
 ${lines}
 </tbody></table>
@@ -142,9 +143,6 @@ function parseMethod(value) {
   return null;
 }
 
-const keyOf = (direction, method, name, amount, when) =>
-  [direction, method, nameKey(name), Math.round(amount * 100), when].join("|");
-
 // أسماء الأعمدة المقبولة (بتاعتنا، وبتاعة برامج المصاريف التانية). الترتيب = الأولوية
 const ALIASES = {
   date: ["التاريخ", "تاريخ", "تاريخ المعاملة", "date", "transaction date"],
@@ -189,19 +187,11 @@ export function readRows(table, existing) {
   ].filter(Boolean);
   if (missing.length) throw new Error("أعمدة ناقصة في الملف: " + missing.join("، ") + ". نزّل النموذج واكتب عليه.");
 
-  const byMinute = new Set();
-  const byDay = new Set();
-  for (const t of existing) {
-    const at = new Date(t.created_at);
-    byMinute.add(keyOf(dirOf(t), t.method, t.client_name, t.amount, stamp(at)));
-    byDay.add(keyOf(dirOf(t), t.method, t.client_name, t.amount, dayOf(at)));
-  }
-
   // لو الأسماء جاية من عمود "الوصف" ما نضيفهاش لقائمة العملاء
   const nameHeader = nameKey(table[header.at][col.name]);
   const namesAreDescriptions = ["description", "details", "الوصف", "البيان", "التفاصيل"].some((n) => nameKey(n) === nameHeader);
 
-  const good = [], duplicates = [], errors = [];
+  const good = [], errors = [];
   let skipped = 0, assumedCash = 0;
   table.slice(header.at + 1).forEach((cells, i) => {
     if (cells.every((c) => String(c ?? "").trim() === "")) return;
@@ -228,12 +218,11 @@ export function readRows(table, existing) {
       created_at: when.date.toISOString(), client_name: name, direction, method, amount,
       notes: notes || null,
     };
-    const repeated = when.hasTime
-      ? byMinute.has(keyOf(direction, method, name, amount, stamp(when.date)))
-      : byDay.has(keyOf(direction, method, name, amount, dayOf(when.date)));
-    (repeated ? duplicates : good).push(row);
+    good.push(row);
   });
-  return { good, duplicates, errors, skipped, assumedCash, namesAreDescriptions };
+  // المتكرر (مع المتسجّل أو جوه الملف نفسه) ما بيتستوردش
+  const { fresh, repeated } = splitDuplicates(good, existing);
+  return { good: fresh, duplicates: repeated, errors, skipped, assumedCash, namesAreDescriptions };
 }
 
 export async function readFile(file, XLSX) {
@@ -405,7 +394,7 @@ export function initTransfer({ getRows, insertRows, getToken }) {
   };
 
   function updateCount() {
-    const count = pending.good.length + ($("i-include-dup").checked ? pending.duplicates.length : 0);
+    const count = pending.good.length;
     $("i-confirm").textContent = `استيراد ${money(count)} معاملة`;
     $("i-confirm").disabled = !count;
   }
@@ -428,7 +417,7 @@ export function initTransfer({ getRows, insertRows, getToken }) {
     const t = totalsOf([...pending.good]);
     $("i-summary").textContent =
       `جاهز: ${money(pending.good.length)} (داخل ${money(t.in)}، خارج ${money(t.out)}) · ` +
-      `متكرر: ${money(pending.duplicates.length)} · فيه خطأ: ${money(pending.errors.length)}` +
+      `متكرر (مش هيتسجّل): ${money(pending.duplicates.length)} · فيه خطأ: ${money(pending.errors.length)}` +
       (pending.assumedCash ? `\nالملف ما بيقولش طريقة الدفع في ${money(pending.assumedCash)} معاملة، فهتتسجّل كاش.` : "") +
       (pending.skipped ? `\nاتساب ${money(pending.skipped)} صف (تحويل بين حساباتك أو مش محسوب).` : "");
     $("i-errors").replaceChildren(...pending.errors.slice(0, 10).map((text) => {
@@ -436,21 +425,18 @@ export function initTransfer({ getRows, insertRows, getToken }) {
       li.textContent = text;
       return li;
     }));
-    $("i-dup-box").classList.toggle("hidden", !pending.duplicates.length);
-    $("i-include-dup").checked = false;
     updateCount();
     $("i-preview").classList.remove("hidden");
   });
 
-  $("i-include-dup").addEventListener("change", updateCount);
   $("i-cancel").addEventListener("click", resetImport);
   $("i-confirm").addEventListener("click", async () => {
-    const rows = [...pending.good, ...($("i-include-dup").checked ? pending.duplicates : [])];
+    const rows = pending.good;
     $("i-confirm").disabled = true;
     try {
-      await insertRows(rows, { addClients: !pending.namesAreDescriptions });
+      const added = await insertRows(rows, { addClients: !pending.namesAreDescriptions });
       resetImport();
-      $("i-done").textContent = `تم استيراد ${money(rows.length)} معاملة.`;
+      $("i-done").textContent = `تم استيراد ${money(added)} معاملة.`;
       $("i-done").classList.remove("hidden");
     } catch (err) {
       console.error(err);

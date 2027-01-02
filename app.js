@@ -4,6 +4,8 @@ import { initAccount } from "./account.js";
 import { canRecord, startRecording } from "./recorder.js";
 import { initTransfer } from "./transfer.js";
 import { initImageImport } from "./vision.js";
+import { splitDuplicates } from "./dedupe.js";
+import { initStats, renderStats } from "./stats.js";
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.APP_CONFIG;
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -187,7 +189,23 @@ async function rememberClient(name) {
   if (error && error.code !== "23505") console.warn("تعذّر حفظ العميل في جدول العملاء:", error);
 }
 
+// نفس المعاملة في نفس الدقيقة ممنوعة. نفس اليوم بنسأل الأول
+async function checkRepeat(row) {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const { data, error } = await supabase.from("transactions").select("*")
+    .eq("direction", row.direction).eq("method", row.method).eq("amount", row.amount)
+    .gte("created_at", start.toISOString());
+  if (error) throw error;
+  const same = data.filter((t) => norm(t.client_name) === norm(row.client_name));
+  if (same.some((t) => Date.now() - new Date(t.created_at) < 60000)) throw new Error("المعاملة دي لسه متسجّلة دلوقتي، ما اتكررتش.");
+  if (same.length && !confirm(`فيه معاملة بنفس الاسم والمبلغ متسجّلة النهارده (${row.client_name}). تسجّلها تاني؟`)) {
+    throw new Error("ما اتسجّلتش عشان متسجّلة النهارده.");
+  }
+}
+
 async function saveTransaction({ typed, amount, direction, method, file, notes }) {
+  await checkRepeat({ client_name: resolveClientName(typed), amount, direction, method });
   const evidencePath = file ? await uploadEvidence(file) : null;
   const name = resolveClientName(typed);
   await rememberClient(name);
@@ -574,6 +592,7 @@ async function loadTransactions() {
   clientNames = [...seen.values()];
 
   renderTable();
+  renderStats(allTx);
 }
 
 function renderTable() {
@@ -631,7 +650,7 @@ function renderTable() {
   const money = (piasters) => (piasters / 100).toLocaleString("ar-EG");
   $("total-in").textContent = money(totals.in);
   $("total-out").textContent = money(totals.out);
-  $("total-net").textContent = money(totals.in - totals.out);
+  $("total-net").textContent = money(totals.in + totals.out);
   $("result-count").textContent = data.length.toLocaleString("ar-EG");
   $("empty").textContent = filtersActive() ? "لا توجد نتائج مطابقة للبحث." : "لا توجد معاملات بعد.";
   $("empty").classList.toggle("hidden", data.length > 0);
@@ -738,9 +757,13 @@ document.addEventListener("click", (e) => {
 
 // ---------- التصدير والاستيراد ----------
 async function insertRows(rows, { addClients = true } = {}) {
+  // بنقارن بأحدث نسخة من قاعدة البيانات (ممكن جهاز تاني ضاف حاجة)
+  rows = splitDuplicates(rows, await fetchAll()).fresh;
   // كل الصفوف في طلب واحد: يا كلها تتسجّل يا ولا حاجة
-  const { error } = await supabase.from("transactions").insert(rows);
-  if (error) throw error;
+  if (rows.length) {
+    const { error } = await supabase.from("transactions").insert(rows);
+    if (error) throw error;
+  }
   const fresh = [...new Set(addClients ? rows.map((r) => r.client_name) : [])]
     .filter((n) => !clientNames.some((c) => norm(c) === norm(n)));
   for (const name of fresh) {
@@ -748,7 +771,9 @@ async function insertRows(rows, { addClients = true } = {}) {
     if (cErr && cErr.code !== "23505") console.warn("تعذّر حفظ الاسم:", cErr);
   }
   await loadTransactions();
+  return rows.length;
 }
+initStats();
 initTransfer({
   getRows: () => allTx,
   insertRows,

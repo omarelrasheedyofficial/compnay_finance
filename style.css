@@ -239,6 +239,29 @@ td.amount.out { color: var(--red); }
 #m-ready.hidden { display: none; }
 a.mail-link { flex: 1; text-align: center; padding: 12px; border-radius: 13px; background: #e9eef8; color: var(--navy); font-weight: 700; text-decoration: none; }
 
+/* ===== التحليل ===== */
+#s-body { display: grid; gap: 12px; }
+#s-body.hidden { display: none; }
+#s-body h3 { margin: 14px 0 0; font-size: 1.02rem; }
+#s-body .totals { margin: 0; }
+.legend { display: flex; gap: 16px; margin: 0; font-size: .85rem; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; margin-left: 6px; border-radius: 3px; vertical-align: -1px; }
+.chart { display: flex; gap: 4px; overflow-x: auto; }
+button.col { flex: 1; min-width: 38px; max-width: 72px; display: grid; gap: 6px; padding: 8px 2px; background: none; box-shadow: none; color: var(--muted); border-radius: 12px; }
+button.col[aria-pressed="true"] { background: #edf3ff; color: var(--navy); }
+.pair { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 150px; border-bottom: 1px solid var(--border); }
+.pair i { width: 12px; border-radius: 4px 4px 0 0; }
+i.in { background: #008f7a; }
+i.out { background: var(--red); }
+.rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rank li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+.rank b { white-space: nowrap; }
+.rank i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--primary); }
+.rank i.in { background: #008f7a; }
+.rank i.out { background: var(--red); }
+#s-table tr { cursor: pointer; }
+#s-table tr.current { background: #edf3ff; }
+
 /* ===== التصدير والاستيراد ===== */
 .export-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
 .export-filters label { min-width: 0; }
@@ -328,6 +351,8 @@ dialog button { width: 100%; }
   td:last-child { border-bottom: 0; justify-content: flex-end; }
   td::before { content: attr(data-label); font-weight: 700; color: var(--muted); font-size: .85rem; flex-shrink: 0; }
   td:last-child::before { content: none; }
+  #s-table td:last-child { justify-content: space-between; }
+  #s-table td:last-child::before { content: attr(data-label); }
   td img { width: 72px; height: 72px; }
 }
 

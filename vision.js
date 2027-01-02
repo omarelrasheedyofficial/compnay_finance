@@ -156,10 +156,11 @@ export function initImageImport({ supabase, compressImage, getNames, insertRows 
     if (rows.includes(null)) { status("فيه صفوف ناقصة (المعلّمة بالأحمر): اكتب الاسم والمبلغ والتاريخ."); return; }
     $("p-confirm").disabled = true;
     try {
-      await insertRows(rows);
+      const added = await insertRows(rows);
       reset();
       status("");
-      $("p-done").textContent = `تم حفظ ${count(rows.length)} معاملة من الصورة.`;
+      $("p-done").textContent = `تم حفظ ${count(added)} معاملة من الصورة.` +
+        (added < rows.length ? ` اتساب ${count(rows.length - added)} متسجّلين قبل كده.` : "");
       $("p-done").classList.remove("hidden");
     } catch (err) {
       console.error(err);

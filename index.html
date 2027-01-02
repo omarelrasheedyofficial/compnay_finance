@@ -34,6 +34,7 @@
     <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m14 6 4 4"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 20v-7M13 20V8M18 20v-4"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
   </svg>
 
@@ -71,6 +72,7 @@
     <nav class="tabs" role="tablist" aria-label="أقسام التطبيق">
       <button type="button" role="tab" data-tab="add" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>تسجيل</span></button>
       <button type="button" role="tab" data-tab="list" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>المعاملات</span></button>
+      <button type="button" role="tab" data-tab="stats" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>التحليل</span></button>
       <button type="button" role="tab" data-tab="files" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg><span>تصدير واستيراد</span></button>
     </nav>
 
@@ -181,7 +183,7 @@
         <div class="totals">
           <strong class="stat in"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg><small>داخل</small><span id="total-in">0</span></strong>
           <strong class="stat out"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg><small>خارج</small><span id="total-out">0</span></strong>
-          <strong class="stat net"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><small>الصافي (جنيه)</small><span id="total-net">0</span></strong>
+          <strong class="stat net"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><small>الإجمالي (جنيه)</small><span id="total-net">0</span></strong>
         </div>
       </div>
 
@@ -239,6 +241,44 @@
         </table>
       </div>
       <p id="empty" class="muted hidden">لا توجد معاملات بعد.</p>
+    </section>
+
+    <section class="card hidden stats" data-panel="stats">
+      <h2>التحليل الشهري</h2>
+      <p id="s-empty" class="muted">لا توجد معاملات بعد.</p>
+      <div id="s-body" class="hidden">
+        <label>الشهر
+          <select id="s-month"></select>
+        </label>
+        <div class="totals">
+          <strong class="stat in"><small>داخل</small><span id="s-in">0</span><small id="s-in-change"></small></strong>
+          <strong class="stat out"><small>خارج</small><span id="s-out">0</span><small id="s-out-change"></small></strong>
+          <strong class="stat net"><small>الإجمالي (جنيه)</small><span id="s-net">0</span></strong>
+        </div>
+        <p id="s-facts" class="hint"></p>
+
+        <h3>آخر 12 شهر</h3>
+        <p class="legend"><span><i class="in"></i>داخل</span><span><i class="out"></i>خارج</span></p>
+        <div id="s-chart" class="chart"></div>
+
+        <h3>الفلوس راحت فين</h3>
+        <ul id="s-items" class="rank"></ul>
+        <p class="hint">تقسيم تقريبي من كلمات الاسم والملاحظات.</p>
+        <h3>أكبر 5 مصروفات</h3>
+        <ul id="s-top" class="rank"></ul>
+        <h3>أكتر ناس دخّلت فلوس</h3>
+        <ul id="s-income" class="rank"></ul>
+        <h3>حسب طريقة الدفع (داخل وخارج)</h3>
+        <ul id="s-methods" class="rank"></ul>
+
+        <h3>كل الشهور</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الشهر</th><th>داخل</th><th>خارج</th><th>الإجمالي</th><th>العدد</th></tr></thead>
+            <tbody id="s-table"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <section class="card hidden photo-card" data-panel="files">
@@ -328,7 +368,6 @@
       <div id="i-preview" class="preview hidden">
         <p id="i-summary"></p>
         <ul id="i-errors" class="error"></ul>
-        <label id="i-dup-box" class="check"><input type="checkbox" id="i-include-dup"> استورد المتكرر كمان</label>
         <div class="confirm-actions">
           <button type="button" id="i-confirm">استيراد</button>
           <button type="button" id="i-cancel" class="secondary">إلغاء</button>
